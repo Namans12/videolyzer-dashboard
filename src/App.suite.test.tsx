@@ -27,7 +27,7 @@ vi.mock("./suite/calibration/CalibrationScreen", async importOriginal => {
     return <original.CalibrationScreen />;
   } };
 });
-afterEach(() => { suiteCrash.enabled = false; calibrationCrash.enabled = false; vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllEnvs(); suiteCrash.enabled = false; calibrationCrash.enabled = false; vi.restoreAllMocks(); });
 
 const tick = async (ms = 0) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); for (let i = 0; i < 4; i++) await act(async () => { await vi.advanceTimersByTimeAsync(0); }); };
 function setup(extra: FetchHandler = unexpectedFetch) {
@@ -43,11 +43,12 @@ function setup(extra: FetchHandler = unexpectedFetch) {
 const legacyAnalyze = () => localStorage.setItem("active_tab", "analyze");
 const tab = (name: string) => screen.getByRole("tab", { name });
 const openSuite = () => { fireEvent.click(tab("Advanced")); fireEvent.click(tab("Suite (all devices)")); };
-beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); sessionStorage.setItem("welcome_seen", "1"); });
+beforeEach(() => { vi.stubEnv("PROD", true); vi.useFakeTimers(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); sessionStorage.setItem("welcome_seen", "1"); });
 describe("Suite tab integration", () => {
   it("makes Compare home and preserves legacy tools under Advanced with keyboard tabs", async () => {
     setup(); render(<App />);
-    expect(screen.getByLabelText("App connection")).toBeVisible();
+    expect(within(screen.getByRole("contentinfo")).getByLabelText("App connection")).toBeVisible();
+    expect(screen.getByRole("tablist", { name: "Screens" }).closest(".app-tabrow")!.contains(screen.getByLabelText("App connection"))).toBe(false);
     const screens = screen.getByRole("tablist", { name: "Screens" });
     const main = within(screens).getAllByRole("tab");
     expect(main.map(t => t.textContent)).toEqual(["Compare", "Calibration (TV)", "Advanced"]);
@@ -279,7 +280,13 @@ describe("Welcome page", () => {
     setup(); const first = render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Which version should I keep?" })).toBeInTheDocument();
     expect(screen.queryByRole("tablist", { name: "Screens" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("App connection")).toBeInTheDocument();        // Quit and warnings are reachable here too
+    // Quit and warnings are reachable here too, in the footer inside the welcome shell;
+    // the filmstrip's own swap mark pauses it, so the footer holds no pause button.
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByLabelText("App connection")).toBeInTheDocument();
+    expect(footer.parentElement).toHaveClass("welcome-shell");
+    expect(within(footer).queryByRole("button", { name: /pause|play/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pause filmstrip" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start comparing" }));
     await tick(1000);
     expect(tab("Compare")).toHaveAttribute("aria-selected", "true");

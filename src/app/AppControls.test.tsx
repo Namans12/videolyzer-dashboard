@@ -10,6 +10,7 @@ import { act } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AppConnection, AppControls } from "./AppControls";
+import { AppFooter } from "./AppFooter";
 import { parseAppStatus } from "./api";
 
 const scratch = mkdtempSync(resolve(process.env.VIDEOLYZER_DATA_ROOT!, "../status-emitter-"));
@@ -205,4 +206,23 @@ it("says the app has stopped (not that the connection broke) after an accepted Q
   expect(screen.getByText("The app has stopped. Reopen the shortcut to use it again.")).toBeInTheDocument();
   expect(screen.queryByText(/App connection lost/)).toBeNull();
   expect(screen.queryByText(/Stopping owned work/)).toBeNull();
+});
+
+it("lives in the footer bar and its Quit menu still opens", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => JSON.parse(emitted) })));
+  render(<AppFooter enabled />);
+  await act(async () => {});
+  const footer = screen.getByRole("contentinfo");
+  expect(within(footer).getByRole("region", { name: "App controls" })).toBeVisible();
+  expect(within(footer).getByText("Running")).toBeVisible();
+  fireEvent.click(within(footer).getByRole("button", { name: "Quit" }));
+  expect(within(footer).getByRole("group", { name: "Quit choices" })).toBeVisible();
+});
+
+it("draws no footer at all when the controls are off and there is nothing to put in it", () => {
+  const { container, rerender } = render(<AppFooter enabled={false} />);
+  expect(container).toBeEmptyDOMElement();
+  rerender(<AppFooter enabled={false} left={<button type="button" className="ui-quiet">Pause animation</button>} />);
+  expect(within(screen.getByRole("contentinfo")).getByRole("button", { name: "Pause animation" })).toBeVisible();
+  expect(screen.queryByRole("region", { name: "App controls" })).toBeNull();
 });

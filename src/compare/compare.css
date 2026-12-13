@@ -90,30 +90,30 @@
 .compare-report-text { max-height: 420px; overflow: auto; white-space: pre-wrap; font-size: 12px; }
 .compare-report-frame { width: 100%; min-height: 420px; border: 1px solid var(--panel-border); background: var(--panel-bg); }
 
-/* App controls strip (src/app/AppControls.tsx). */
-.app-strip { width: 100%; max-width: 1100px; margin: 0 auto; padding: 10px 16px 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; box-sizing: border-box; }
+/* App footer (src/app/AppFooter.tsx): a slim bar at the bottom of every screen, with the app controls on its right. */
+.app-shell { --app-footer-height: 48px; }
+.app-shell:not(.welcome-shell):has(> .app-footer) { padding-bottom: calc(var(--app-footer-height) + 16px); }
+.app-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: var(--app-footer-height); box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; background: var(--page-bg); border-top: 1px solid var(--panel-border); }
+.welcome-shell > .app-footer { position: relative; flex: none; }
+.app-footer-left { display: flex; align-items: center; min-width: 0; }
+.app-strip { margin-left: auto; display: flex; align-items: center; }
 .app-strip-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--soft-text); }
 .app-strip-menu-wrap { position: relative; }
-.app-strip-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 290px; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 12px; background: var(--panel-bg); border: 1px solid var(--panel-border); box-shadow: var(--shadow); }
+.app-strip-menu { position: absolute; right: 0; bottom: calc(100% + 10px); z-index: 20; width: 290px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 12px; background: var(--panel-bg); border: 1px solid var(--panel-border); box-shadow: var(--shadow); }
 .app-strip-item { display: block; width: 100%; margin: 0; padding: 9px 12px; border-radius: 8px; text-align: left; font-size: 14px; color: var(--page-text); }
 .app-strip-item:hover { background: var(--card-bg); color: var(--page-text); }
-.app-strip-more { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; padding: 10px 14px; border: 1px solid var(--panel-border); border-radius: 12px; font-size: 13px; color: var(--muted-text); }
+.app-strip-more { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; padding: 10px 14px; border: 1px solid var(--panel-border); border-radius: 12px; background: var(--panel-bg); font-size: 13px; color: var(--muted-text); }
 .app-strip-jobs { margin: 0; padding: 6px 12px; list-style: none; font-size: 12px; color: var(--soft-text); }
 .app-strip-note { margin: 0; padding: 6px 12px; font-size: 12px; color: var(--soft-text); }
 .app-strip-alerts { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-.app-strip-extra { width: 100%; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+/* Notices and the More panel sit just above the bar, on the right. */
+.app-strip-extra { position: absolute; right: 16px; bottom: calc(100% + 8px); width: min(520px, calc(100vw - 32px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .app-strip-extra:empty { display: none; }
-/* One row: the tabs on the left, the controls strip on the right. Notices and the More panel wrap onto a second row. */
-.app-tabrow { max-width: 1100px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; box-sizing: border-box; }
-.app-tabrow > .app-tabs { grid-column: 1; grid-row: 1; margin: 0; max-width: none; width: 100%; }
-.app-tabrow > .app-strip { display: contents; }
-.app-tabrow .app-strip-bar { grid-column: 2; grid-row: 1; padding: 0 24px 4px 0; }
-.app-tabrow .app-strip-extra { grid-column: 1 / -1; padding: 8px 24px 0; }
+.app-footer .app-strip-menu-wrap .secondary-button { padding-block: 5px; }
 @media (max-width: 600px) {
-  .app-tabrow { grid-template-columns: 1fr; }
-  .app-tabrow > .app-tabs, .app-tabrow .app-strip-bar, .app-tabrow .app-strip-extra { grid-column: 1; }
-  .app-tabrow .app-strip-bar { grid-row: 2; padding: 8px 16px 0; justify-content: flex-end; }
-  .app-tabrow .app-strip-extra { padding: 8px 16px 0; }
+  .app-footer { padding: 0 10px; }
+  .app-strip-state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .app-strip-extra { right: 10px; width: calc(100vw - 20px); }
 }
 
 @media (max-width: 600px) {

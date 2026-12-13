@@ -8,6 +8,8 @@ export type AppControlsProps = {
   status: AppStatus; onReconnect: () => void | Promise<void>; connected?: boolean;
   /** Called when the app accepted a Quit that stops it (so a lost connection afterwards is not an error). */
   onQuitAccepted?: () => void;
+  /** A connection problem to show above the bar (the footer keeps it visible). */
+  problem?: string;
 };
 const STOPPED_TEXT = "The app has stopped. Reopen the shortcut to use it again.";
 const LOST_TEXT = "App connection lost. Reopen the shortcut to return.";
@@ -31,7 +33,7 @@ function plainFailure(error: unknown, fallback: string): { text: string; raw: st
   return { text: own ? error.message : error instanceof TypeError ? friendlyError(error).message : fallback, raw };
 }
 
-export function AppControls({ status, onReconnect, connected = true, onQuitAccepted }: AppControlsProps) {
+export function AppControls({ status, onReconnect, connected = true, onQuitAccepted, problem = "" }: AppControlsProps) {
   const [updates, setUpdates] = useState<Map<string, Partial<ActiveJob>>>(new Map());
   const jobs = status.active_jobs.map(job => ({ ...job, ...updates.get(status.session_id + job.job_id) }));
   const [message, setMessage] = useState("");
@@ -112,7 +114,7 @@ export function AppControls({ status, onReconnect, connected = true, onQuitAccep
   }}>
     <div className="app-strip-bar">
       <span className={`ui-status-dot ${running ? "ok" : "warn"}`} aria-hidden="true" />
-      <span>{!connected ? "Not connected" : status.quit_pending ? "Quitting when work finishes" : "Running"}</span>
+      <span className="app-strip-state">{!connected ? "Not connected" : status.quit_pending ? "Quitting when work finishes" : "Running"}</span>
       <span className="app-strip-menu-wrap" ref={wrap}>
         <button type="button" className="secondary-button" aria-expanded={menu} ref={quit}
                 onClick={() => setMenu(m => !m)}>Quit</button>
@@ -149,6 +151,7 @@ export function AppControls({ status, onReconnect, connected = true, onQuitAccep
       </Disclosure>}
     </div>}
     <p role="status" className={message === "" || failed ? "compare-sr-only" : "compare-help"}>{failed ? "" : message}</p>
+    {problem !== "" && <ErrorBox message={problem} />}
     {failed && message !== "" && <ErrorBox message={message} />}
     {lost && <div className="compare-row">
       <button type="button" className="secondary-button" onClick={reconnect}>Reconnect</button>
@@ -180,9 +183,10 @@ function ConnectedApp() {
     catch { setError(quitAccepted.current || lastQuitPending.current ? STOPPED_TEXT : LOST_TEXT); }
   }
   return <>
-    {status && <AppControls status={status} onReconnect={reconnect} connected={error === ""} onQuitAccepted={() => { quitAccepted.current = true; }} />}
-    {error && <div className="app-strip">
-      {!status && <div className="app-strip-bar"><span className="ui-status-dot warn" aria-hidden="true" /><span>Not connected</span></div>}
+    {status && <AppControls status={status} onReconnect={reconnect} connected={error === ""} problem={error}
+                            onQuitAccepted={() => { quitAccepted.current = true; }} />}
+    {error && !status && <div className="app-strip">
+      <div className="app-strip-bar"><span className="ui-status-dot warn" aria-hidden="true" /><span className="app-strip-state">Not connected</span></div>
       <div className="app-strip-extra"><ErrorBox message={error} /></div>
     </div>}
   </>;

@@ -11,6 +11,33 @@
   overflow: visible;
 }
 
+/* The approved welcome design keeps its own colours: later palette work on the other screens
+   (App.css tokens) must not repaint the filmstrip, wordmark or links. */
+html .app-shell.welcome-shell.theme-dark {
+  --muted-text: rgba(255,255,255,0.8);
+  --section-light: #f5f5f7;
+}
+html .app-shell.welcome-shell.theme-light {
+  --page-bg: #eef4ff;
+  --muted-text: rgba(0,0,0,0.8);
+  --soft-text: rgba(0,0,0,0.55);
+  --panel-border: rgba(0,113,227,0.14);
+  --section-light: #f5f5f7;
+  --card-bg: rgba(255,255,255,0.92);
+  --accent-bright: #2266e3;
+  --severity-warn: #a86200;
+  --ok: #1d8a3e;
+}
+html .app-shell.welcome-shell.theme-dark .top-nav {
+  background: rgba(22,22,24,0.55);
+  border-bottom-color: rgba(255,255,255,0.08);
+}
+html .app-shell.welcome-shell.theme-light .top-nav {
+  background: rgba(255,255,255,0.6);
+  border-bottom-color: rgba(0,0,0,0.08);
+  box-shadow: none;
+}
+
 .welcome-brand {
   display: flex;
   align-items: center;
@@ -100,6 +127,8 @@
   --welcome-metal: color-mix(in srgb, var(--section-light-text) 68%, var(--section-light));
   --welcome-holes: color-mix(in srgb, var(--page-bg) 80%, var(--accent-bright));
   overflow: visible;
+  /* Own compositor layer: a hover repaint elsewhere does not redraw the moving strip. */
+  will-change: transform;
   flex: none;
   width: var(--welcome-film-width);
   height: auto;
@@ -221,23 +250,26 @@
   100% { stroke-dashoffset: 338; }
 }
 
+/* An invisible round button exactly over the swap mark (the mark is 1/30 of the strip wide).
+   Clicking it pauses or plays; hover and keyboard focus only light up its ring. */
 .welcome-art .welcome-reel-control {
   position: absolute;
-  display: grid;
-  place-items: center;
   width: max(36px, calc(var(--welcome-film-width) / 30));
   aspect-ratio: 1;
   padding: 0;
   margin: 0;
-  background: var(--section-light-text);
-  border: 1px solid var(--soft-text);
-  color: var(--section-light);
-  opacity: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  transition: border-color .15s ease;
 }
 
-.welcome-playback { width: 52%; }
-.welcome-art .welcome-reel-control:is(:hover, :focus-visible),
-.welcome-paused .welcome-reel-control { opacity: 1; }
+.welcome-art .welcome-reel-control.ui-quiet:is(:hover, :focus-visible) {
+  border-color: var(--accent-bright);
+  background: transparent;
+  outline: none;
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .welcome-frame { animation: welcome-advance 21.6s cubic-bezier(.45, 0, .25, 1) var(--welcome-delay) infinite; }
@@ -390,7 +422,12 @@
   color: var(--muted-text);
 }
 
-.welcome-links .welcome-link:hover {
+/* Beats .ui-quiet:hover (one hover rule applies); only colours change, so nothing moves. */
+.welcome-links .welcome-link.ui-quiet {
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.welcome-links .welcome-link.ui-quiet:hover:not(:disabled) {
   color: var(--page-text);
   background: var(--panel-border);
 }
@@ -455,7 +492,7 @@
 @media (prefers-reduced-motion: reduce) {
   .welcome-art .welcome-reel-control { display: none; }
   .welcome, .welcome-inner, .welcome .welcome-start, .welcome-start-label,
-  .welcome-arrow, .welcome-pass-b, .welcome-links .welcome-link {
+  .welcome-arrow, .welcome-pass-b, .welcome-links .welcome-link.ui-quiet {
     animation: none;
     transition: none;
   }

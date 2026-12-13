@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AppFooter } from "../app/AppFooter";
 import "./welcome.css";
 
 type Props = {
@@ -149,18 +150,15 @@ function Filmstrip() {
   );
 }
 
+// The round swap mark in the middle of the strip is itself the pause/play control; no icon is drawn over it.
 function Reel() {
   const [paused, setPaused] = useState(false);
   const label = paused ? "Play filmstrip" : "Pause filmstrip";
   return (
     <div className={`welcome-art${paused ? " welcome-paused" : ""}`}>
       <Filmstrip />
-      <button type="button" className="ui-quiet welcome-reel-control" aria-label={label}
-              title={label} onClick={() => setPaused(!paused)}>
-        <svg className="welcome-playback" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <path d={paused ? "M6 3.5v17L21 12Z" : "M5 4h5v16H5Zm9 0h5v16h-5Z"} />
-        </svg>
-      </button>
+      <button type="button" className="ui-quiet welcome-reel-control" aria-label={label} aria-pressed={paused}
+              title={label} onClick={() => setPaused(!paused)} />
     </div>
   );
 }
@@ -195,6 +193,7 @@ export function Welcome({ onStart, onOpen }: Props) {
   }
 
   return (
+    <>
     <main ref={locateNav} className={`welcome${leaving ? " welcome-leaving" : ""}`} aria-labelledby="welcome-title">
       {nav && createPortal(<Wordmark />, nav)}
       <div className="welcome-inner">
@@ -234,6 +233,8 @@ export function Welcome({ onStart, onOpen }: Props) {
         </div>
       </div>
     </main>
+    <AppFooter />
+    </>
   );
 }
 

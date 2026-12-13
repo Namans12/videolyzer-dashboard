@@ -18,7 +18,7 @@ import { SuiteScreen } from "./suite/SuiteScreen";
 import { SuiteBoundary } from "./suite/SuiteBoundary";
 import { CalibrationScreen } from "./suite/calibration/CalibrationScreen";
 import { MagnetSuiteBlock } from "./suite/MagnetSuiteBlock";
-import { AppConnection } from "./app/AppControls";
+import { AppFooter } from "./app/AppFooter";
 import { CompareScreen } from "./compare/CompareScreen";
 import { Notice, PillInput } from "./ui";
 import { Welcome } from "./welcome/Welcome";
@@ -1375,7 +1375,6 @@ export default function App() {
         <div className="nav-links" />
         <Switch isLightMode={isLightMode} setIsLightMode={setIsLightMode} />
       </nav>
-      <AppConnection />
       <Welcome onStart={() => leaveWelcome("compare")} onOpen={(tab) => leaveWelcome(tab)} />
     </div>
   );
@@ -1408,7 +1407,6 @@ export default function App() {
                                  className={`app-tab ${activeTab === tab ? "app-tab-active" : ""}`}
                                  onClick={() => selectTab(tab)}>{TAB_LABELS[tab]}</button>)}
       </div>
-      <AppConnection />
       </div>
 
       {opened.compare && <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" hidden={activeTab !== "compare"}><SuiteBoundary label="The Compare screen"><CompareScreen /></SuiteBoundary></div>}
@@ -2345,6 +2343,7 @@ export default function App() {
       </div>
       {suiteOpened && <div id="panel-suite" role="tabpanel" aria-labelledby="tab-suite" hidden={advancedView !== "suite"}><SuiteBoundary><SuiteScreen /></SuiteBoundary></div>}
       </div>
+      <AppFooter />
     </div>
   );
 }

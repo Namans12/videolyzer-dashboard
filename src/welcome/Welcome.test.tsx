@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Welcome } from "./Welcome";
 
 beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { cleanup(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("Welcome", () => {
   it("introduces the comparison with one heading and one primary action", () => {
@@ -35,6 +35,19 @@ describe("Welcome", () => {
     fireEvent.click(screen.getByRole("button", { name: "Play filmstrip" }));
     expect(container.querySelector(".welcome-art")).not.toHaveClass("welcome-paused");
     expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it("uses the swap mark itself as the pause control, with no icon drawn over it", () => {
+    const { container } = render(<Welcome onStart={() => {}} onOpen={() => {}} />);
+    const control = within(container.querySelector(".welcome-art") as HTMLElement).getByRole("button", { name: "Pause filmstrip" });
+    expect(control.childElementCount).toBe(0);
+    expect(control).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("button", { name: /animation/ })).toBeNull();
+  });
+
+  it("shows no footer on the welcome page in the dev build", () => {
+    render(<Welcome onStart={() => {}} onOpen={() => {}} />);
+    expect(screen.queryByRole("contentinfo")).toBeNull();
   });
 
   it("keeps both halves of the animated arrow out of the button name", () => {
