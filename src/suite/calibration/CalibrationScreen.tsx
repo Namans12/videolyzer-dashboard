@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorSentence, getSettings, getVersion, SuiteApiError } from "../api";
+import { friendlyApiSentence } from "../messages";
 import type { VersionState } from "../messages";
 import { SuiteStatusBanner } from "../SuiteStatusBanner";
 import type { SuiteSettings } from "../types";
@@ -13,6 +14,7 @@ import { checkFolder } from "../paths";
 import { own } from "./types";
 import type { AudioOutput, Descriptor, StatusDocument, UsbFilesystem } from "./types";
 import { useCalibration } from "./useCalibration";
+import { Disclosure, ErrorBox } from "../../ui";
 import "../suite.css";
 import "./calibration.css";
 
@@ -102,14 +104,14 @@ export function CalibrationScreen() {
   };
   const available = calibrationAvailable(version);
   return <div className="suite-screen calibration-screen">
-    <h2>Calibration (TV)</h2>
-    <p className="suite-muted">Play the kit's test files on the TV, answer what you see, then apply the answers to your owner settings. VideoSuite stores every answer.</p>
-    <p className="suite-muted">After you apply or undo, new Compare runs use the updated device rules; earlier results keep the rules they were made with. Calibration never changes the measured picture scores.</p>
+    <h2 className="suite-heading">Calibration (TV)</h2>
+    <p className="suite-text suite-muted">Play the kit's test files on the TV, answer what you see, then apply the answers to your owner settings. The app stores every answer.</p>
+    <p className="suite-text suite-muted">After you apply or undo, new Compare runs use the updated device rules; earlier results keep the rules they were made with. Calibration never changes the measured picture scores.</p>
     <SuiteStatusBanner state={version} checking={checking} onRecheck={recheck} />
     {version.kind === "loaded" && version.info.status === "ok" && !available
       && <div role="status" className="suite-banner suite-banner-warn calibration-gate">
-        <p>{CALIBRATION_UPDATE_TEXT}</p>
-        <p>The Suite view under Advanced keeps working with the installed VideoSuite.</p>
+        <p className="suite-text">{CALIBRATION_UPDATE_TEXT}</p>
+        <p className="suite-text">The Suite view under Advanced keeps working with the installed comparison engine.</p>
       </div>}
     {available && <CalibrationWorkspace settings={settings} settingsError={settingsError} checking={checking} onRecheck={recheck}
       onRegisterInvalidate={registerInvalidate} />}
@@ -190,19 +192,21 @@ function CalibrationWorkspace({ settings, settingsError, checking, onRecheck, on
   return <>
     <KitPanel calibration={calibration} />
     {missing && <div role="alert" className="suite-banner suite-banner-error calibration-kit-note">
-      <p>The remembered kit {kitId} could not be loaded.</p>
-      <button type="button" onClick={showLatest}>Show the latest kit</button>
+      <p className="suite-text">The kit you used last time could not be loaded.</p>
+      <Disclosure summary="Details"><p className="suite-text">Kit: {kitId}</p></Disclosure>
+      <button type="button" className="secondary-button suite-btn" onClick={showLatest}>Show the latest kit</button>
     </div>}
     {pending
       ? <div role="status" className="suite-banner suite-banner-info calibration-kit-note">
-        <p>New kit {pending.id} is ready in {pending.out}. Confirm the conditions below to start its first session; the previous kit's answers stay saved.</p>
-        {pending.restored && <p>Its tests appear once the session starts.</p>}
+        <p className="suite-text">A new calibration kit is ready. Confirm the conditions below to start its first session; the previous kit's answers stay saved.</p>
+        <Disclosure summary="Details"><p className="suite-text">Kit {pending.id} in {pending.out}</p></Disclosure>
+        {pending.restored && <p className="suite-text">Its tests appear once the session starts.</p>}
       </div>
-      : view.status?.kit && <p className="suite-muted">Kit {view.status.kit.id} in {view.status.kit.out}</p>}
-    {!view.status?.kit && !calibration.loading && !missing && <p>No calibration kit yet: prepare one above, then confirm the conditions.</p>}
-    {settingsError && <p role="alert">Owner settings could not be loaded: {settingsError}</p>}
+      : view.status?.kit && <><p className="suite-text suite-muted">Your calibration kit is ready.</p><Disclosure summary="Details"><p className="suite-text suite-muted">Kit {view.status.kit.id} in {view.status.kit.out}</p></Disclosure></>}
+    {!view.status?.kit && !calibration.loading && !missing && <p className="suite-text">No calibration kit yet: prepare one above, then confirm the conditions.</p>}
+    {settingsError && <ErrorBox message={`Your owner settings could not be loaded. ${friendlyApiSentence(settingsError).message}`} details={settingsError} />}
     <ConditionsBar calibration={view} settings={settings} onReadyChange={setConditionsConfirmed} />
-    <button type="button" disabled={checking} onClick={onRecheck}>Check settings again</button>
+    <button type="button" className="secondary-button suite-btn" disabled={checking} onClick={onRecheck}>Check settings again</button>
     <div className="calibration-columns">
       <ChecklistTable descriptors={descriptors} answers={view.answers} selected={selection} onSelect={onSelect} />
       <GuidedCard calibration={view} selected={selection} onSelect={onSelect} conditionsConfirmed={conditionsConfirmed && blockReason === null} />

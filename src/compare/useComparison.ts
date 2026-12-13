@@ -29,6 +29,8 @@ export interface ComparisonState {
   cancelRequested: boolean;
   /** Older plans on the server that were never started and are not the run shown (found on reconnect). */
   leftoverPlans: RunSnapshot[];
+  /** The run found on the server after a reload (its request refills the form). Null for a run started on this screen. */
+  restored: RunSnapshot | null;
 }
 
 export interface UseComparison extends ComparisonState {
@@ -44,7 +46,7 @@ export interface UseComparison extends ComparisonState {
 }
 
 const IDLE: ComparisonState = {
-  run: null, result: null, job: null, busy: false, error: null, gone: false, cancelRequested: false, leftoverPlans: [],
+  run: null, result: null, job: null, busy: false, error: null, gone: false, cancelRequested: false, leftoverPlans: [], restored: null,
 };
 const PENDING_STAGES = ["awaiting_confirmation", "selection_required"];
 
@@ -153,7 +155,8 @@ async function reconnectRuns(c: Controller, set: Setter, gen: number): Promise<v
     if (chosen === null) { set(() => IDLE); return; }
     const leftoverPlans = runs.filter((r) => PENDING_STAGES.includes(r.stage) && r.run_id !== chosen.run_id);
     set((s) => ({ ...s, leftoverPlans }));
-    await refresh(c, set, gen, chosen.run_id, true);
+    const detail = await refresh(c, set, gen, chosen.run_id, true);
+    if (detail !== null && live(c, gen)) set((s) => ({ ...s, restored: detail.run }));
   } catch (err) {
     if (!live(c, gen) || isAbort(err)) return;
     set((s) => ({ ...s, busy: false, error: sentence(err) }));
@@ -246,7 +249,10 @@ export function useComparison(): UseComparison {
   };
 
   const reset = () => {
+    const run = state.gone ? null : state.run;
     begin(ref.current);
+    // A plan that was never started would linger on the server: cancel it first (best effort).
+    if (run !== null && PENDING_STAGES.includes(run.stage)) cancelRun(run.run_id).catch(() => undefined);
     setState((s) => ({ ...IDLE, leftoverPlans: s.leftoverPlans }));
   };
 

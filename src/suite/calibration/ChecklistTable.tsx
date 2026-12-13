@@ -13,12 +13,12 @@ export function ChecklistTable({ descriptors, answers, selected, onSelect }: {
   const answerFor = (d: Descriptor) => answers.find(a => a.test === d.test && a.player === d.player);
   const done = descriptors.filter(d => answerFor(d)).length;
   return <section className="suite-section" aria-label="Calibration checklist">
-    <h3>Calibration checklist</h3>
-    <p>{done} of {descriptors.length} answered</p>
+    <h3 className="suite-heading">Calibration checklist</h3>
+    <p className="suite-text">{done} of {descriptors.length} answered</p>
     <progress aria-label="Calibration progress" value={done} max={Math.max(1, descriptors.length)} />
     {players.map(player => <section className="suite-player" key={player}>
-      <h4>{playerName(player)}</h4>
-      <table className="suite-table" aria-label={`${playerName(player)} checklist`}>
+      <h4 className="suite-heading">{playerName(player)}</h4>
+      <div className="ui-table-wrap"><table className="ui-table" aria-label={`${playerName(player)} checklist`}>
         <thead><tr><th scope="col">Test</th><th scope="col">Title</th><th scope="col">Frozen prediction</th><th scope="col">Status</th></tr></thead>
         <tbody>{descriptors.filter(d => d.player === player).map(d => {
           const answer = answerFor(d);
@@ -27,14 +27,14 @@ export function ChecklistTable({ descriptors, answers, selected, onSelect }: {
             : answer.match === "none" || answer.match === "unsure" ? "answered" : answer.match;
           const active = selected?.test === d.test && selected.player === player;
           return <tr key={d.test} aria-selected={active} onClick={() => onSelect(d)}>
-            <td><button type="button" aria-pressed={active} onClick={e => { e.stopPropagation(); onSelect(d); }}>{d.test}</button></td>
+            <td><button type="button" className="ui-quiet calibration-pick" aria-pressed={active} onClick={e => { e.stopPropagation(); onSelect(d); }}>{d.test}</button></td>
             <td>{d.title}{d.manual && <> <span className="suite-muted">manual</span></>}</td>
             <td><span>{d.prediction.text}</span>{" "}<span className="suite-evidence" title={EVIDENCE_MEANING[evidenceWord(d.prediction.evidence)]}>{evidenceLabel(d.prediction.evidence)}</span></td>
             <td>{status}</td>
           </tr>;
         })}</tbody>
-      </table>
+      </table></div>
     </section>)}
-    {descriptors.length === 0 && <p>No tests in this kit.</p>}
+    {descriptors.length === 0 && <p className="suite-text">No tests in this kit.</p>}
   </section>;
 }

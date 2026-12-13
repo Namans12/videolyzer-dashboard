@@ -1,20 +1,19 @@
+import { ChoicePills, Disclosure, languageName } from "../ui";
+import { DevicesInfo } from "../devices/DevicesInfo";
 import {
-  AUDIO_LABELS, chooseDevice, DEPTH_LABELS, FS_LABELS, FULL_NEEDS_FILES_TEXT, RESULTS_LABELS, supportedDevices,
+  AUDIO_LABELS, chooseDevice, FS_LABELS, FULL_NEEDS_FILES_TEXT, RESULTS_LABELS, supportedDevices,
 } from "./types";
 import type { AudioOutput, CompareForm, Depth, FsChoice, ResultsChoice } from "./types";
 import type { DevicesDocument } from "../suite/types";
+import "./compare.css";
 
 const RESULTS: { value: ResultsChoice; hint: string }[] = [
-  { value: "overall", hint: "the device-neutral order of the versions; no device rules are used" },
-  { value: "device", hint: "what plays and looks best on the device and player you choose" },
-  { value: "both", hint: "both answers, shown separately" },
-];
-const DEPTHS: { value: Depth; hint: string }[] = [
-  { value: "quick", hint: "Metadata estimate, picture not measured. Reads the file facts only, so it is fast." },
-  { value: "full", hint: "Measures the picture: an accurate comparison of every pair of the readable files. This can take a long time." },
+  { value: "overall", hint: "Best picture and sound, no device" },
+  { value: "device", hint: "What plays best where you watch" },
+  { value: "both", hint: "Shown side by side" },
 ];
 
-/** Steps 2–3: results, depth, device, player and conditions. Only the three fixed devices, in release order. */
+/** Card 2: results, depth, device, player and conditions. Only the three fixed devices, in release order. */
 export function RunOptions({ form, onChange, devices, disabled }: {
   form: CompareForm;
   onChange: (next: CompareForm) => void;
@@ -26,79 +25,86 @@ export function RunOptions({ form, onChange, devices, disabled }: {
   const options = supportedDevices(devices);
   const current = options.find((d) => d.id === form.device) ?? null;
   const primary = form.primaryPlayer || current?.defaultPlayer || "";
-  const deviceDisabled = disabled || overall;
+  const now = `USB: ${form.fs ? FS_LABELS[form.fs] : "saved setting"}, Audio: ${form.audioOutput ? AUDIO_LABELS[form.audioOutput] : "saved setting"}, Language: ${languageName(form.lang)}`;
 
-  return <section className="compare-section" aria-labelledby="compare-options-title">
-    <h2 id="compare-options-title">2. What do you want to know?</h2>
-    <div role="radiogroup" aria-label="Results" className="compare-choices compare-choices-column">
-      {RESULTS.map(({ value, hint }) => <label key={value} className="compare-choice">
-        <input type="radio" name="compare-results" value={value} checked={form.results === value} disabled={disabled}
-               onChange={() => onChange({ ...form, results: value })} />
-        <span><strong>{RESULTS_LABELS[value]}</strong> <span className="compare-muted">— {hint}</span></span>
-      </label>)}
+  return <section className="ui-card" aria-labelledby="compare-options-title">
+    <h2 id="compare-options-title" className="ui-card-title">What do you want to know?</h2>
+    <p className="compare-help">Pick one. You can run it again with another choice.</p>
+    <ChoicePills
+      name="compare-results" legend="Results" disabled={disabled} value={form.results}
+      options={RESULTS.map(({ value, hint }) => ({ value, label: RESULTS_LABELS[value], hint }))}
+      onChange={(value) => onChange({ ...form, results: value })}
+    />
+
+    <div>
+      <span className="input-label">How deep?</span>
+      <ChoicePills<Depth>
+        name="compare-depth" legend="Depth" disabled={disabled} value={form.depth}
+        options={[
+          { value: "quick", label: "Quick", hint: "Fast. Picture not measured." },
+          { value: "full", label: "Full", hint: magnets ? FULL_NEEDS_FILES_TEXT : "Measures the picture. Can take long.", disabled: magnets },
+        ]}
+        onChange={(value) => onChange({ ...form, depth: value })}
+      />
     </div>
 
-    <h3>How deep?</h3>
-    <div role="radiogroup" aria-label="Depth" className="compare-choices compare-choices-column">
-      {DEPTHS.map(({ value, hint }) => <label key={value} className="compare-choice">
-        <input type="radio" name="compare-depth" value={value} checked={form.depth === value}
-               disabled={disabled || (magnets && value === "full")}
-               onChange={() => onChange({ ...form, depth: value })} />
-        <span><strong>{DEPTH_LABELS[value]}</strong> <span className="compare-muted">— {hint}</span></span>
-      </label>)}
-      {magnets && <p className="compare-note">{FULL_NEEDS_FILES_TEXT}</p>}
-    </div>
+    {!overall && <>
+      <div>
+        <span className="input-label">Device</span>
+        {options.length === 0
+          ? <p className="compare-help">The device list is not available yet.</p>
+          : <ChoicePills
+            name="compare-device" legend="Device" disabled={disabled} value={form.device}
+            options={options.map((d) => ({ value: d.id, label: d.label }))}
+            onChange={(id) => onChange(chooseDevice(form, id, devices))}
+          />}
+      </div>
 
-    <h3>Device</h3>
-    {overall && <p className="compare-muted">Best overall uses no device, player or playback conditions.</p>}
-    {options.length === 0
-      ? <p className="compare-muted">The device list is not available yet.</p>
-      : <div role="radiogroup" aria-label="Device" className="compare-choices compare-choices-column">
-        {options.map((d) => <label key={d.id} className="compare-choice">
-          <input type="radio" name="compare-device" value={d.id} checked={form.device === d.id} disabled={deviceDisabled}
-                 onChange={() => onChange(chooseDevice(form, d.id, devices))} />
-          <span><strong>{d.label}</strong> <span className="compare-muted">{d.catalogueLabel}</span></span>
-        </label>)}
-      </div>}
+      <div className="compare-grid">
+        <div>
+          <label className="input-label" htmlFor="compare-player">Player</label>
+          <select id="compare-player" className="ui-select" value={primary} disabled={disabled || current === null}
+                  onChange={(e) => onChange({ ...form, primaryPlayer: e.target.value })}>
+            {current?.players.map((p) => <option key={p.id} value={p.id}>{p.label}{p.default ? " (default)" : ""}</option>)}
+          </select>
+        </div>
+        <div className="compare-check">
+          <input id="compare-alternatives" type="checkbox" checked={form.includeAlternatives} disabled={disabled}
+                 onChange={(e) => onChange({ ...form, includeAlternatives: e.target.checked })} />
+          <label htmlFor="compare-alternatives">Also show the other players on this device as alternatives</label>
+        </div>
+      </div>
 
-    <div className="compare-grid">
-      <div>
-        <label htmlFor="compare-player">Player</label>
-        <select id="compare-player" value={primary} disabled={deviceDisabled || current === null}
-                onChange={(e) => onChange({ ...form, primaryPlayer: e.target.value })}>
-          {current?.players.map((p) => <option key={p.id} value={p.id}>{p.label}{p.default ? " (default)" : ""}</option>)}
-        </select>
-      </div>
-      <label className="compare-check">
-        <input type="checkbox" checked={form.includeAlternatives} disabled={deviceDisabled}
-               onChange={(e) => onChange({ ...form, includeAlternatives: e.target.checked })} />
-        Also show the other players on this device as alternatives
-      </label>
-      <div>
-        <label htmlFor="compare-fs">USB file system</label>
-        <select id="compare-fs" value={form.fs ?? ""} disabled={deviceDisabled}
-                onChange={(e) => onChange({ ...form, fs: e.target.value === "" ? null : e.target.value as FsChoice })}>
-          <option value="">Your saved setting (unknown if not set)</option>
-          {(Object.keys(FS_LABELS) as FsChoice[]).map((k) => <option key={k} value={k}>{FS_LABELS[k]}</option>)}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="compare-audio">Audio output</label>
-        <select id="compare-audio" value={form.audioOutput ?? ""} disabled={deviceDisabled}
-                onChange={(e) => onChange({ ...form, audioOutput: e.target.value === "" ? null : e.target.value as AudioOutput })}>
-          <option value="">Your saved setting (unknown if not set)</option>
-          {(Object.keys(AUDIO_LABELS) as AudioOutput[]).map((k) => <option key={k} value={k}>{AUDIO_LABELS[k]}</option>)}
-        </select>
-      </div>
-      <div>
-        <label htmlFor="compare-lang">Audio and subtitle language</label>
-        <input id="compare-lang" value={form.lang} disabled={disabled} spellCheck={false}
-               onChange={(e) => onChange({ ...form, lang: e.target.value })} />
-      </div>
-    </div>
-    <p className="compare-muted">
-      A choice here applies to this run only. It does not change your saved settings and is not recorded as a test on
-      your device.
-    </p>
+      <Disclosure summary={<>Playback conditions <span className="compare-now">{now}</span></>}>
+        <div className="compare-grid">
+          <div>
+            <label className="input-label" htmlFor="compare-fs">USB file system</label>
+            <select id="compare-fs" className="ui-select" value={form.fs ?? ""} disabled={disabled}
+                    onChange={(e) => onChange({ ...form, fs: e.target.value === "" ? null : e.target.value as FsChoice })}>
+              <option value="">Your saved setting</option>
+              {(Object.keys(FS_LABELS) as FsChoice[]).map((k) => <option key={k} value={k}>{FS_LABELS[k]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="input-label" htmlFor="compare-audio">Audio output</label>
+            <select id="compare-audio" className="ui-select" value={form.audioOutput ?? ""} disabled={disabled}
+                    onChange={(e) => onChange({ ...form, audioOutput: e.target.value === "" ? null : e.target.value as AudioOutput })}>
+              <option value="">Your saved setting</option>
+              {(Object.keys(AUDIO_LABELS) as AudioOutput[]).map((k) => <option key={k} value={k}>{AUDIO_LABELS[k]}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="input-label" htmlFor="compare-lang">Audio and subtitle language</label>
+            <input id="compare-lang" className="ui-input" value={form.lang} disabled={disabled} spellCheck={false}
+                   onChange={(e) => onChange({ ...form, lang: e.target.value })} />
+          </div>
+        </div>
+        <p className="compare-help">A choice here applies to this run only. It does not change your saved settings.</p>
+      </Disclosure>
+
+      <Disclosure summary="About my devices">
+        <DevicesInfo devices={devices} />
+      </Disclosure>
+    </>}
   </section>;
 }

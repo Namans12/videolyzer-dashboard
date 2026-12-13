@@ -26,12 +26,12 @@ describe("DevicesInfo", () => {
     expect(tv).toHaveTextContent("Not yet confirmed by your own tests");
     expect(screen.getByRole("region", { name: "Evidence legend" })).toBeInTheDocument();
     for (const role of ["button", "textbox", "combobox", "checkbox"] as const) expect(screen.queryAllByRole(role)).toHaveLength(0);
-    expect(screen.getByText(/The list is fixed in this version/)).toBeInTheDocument();
+    expect(screen.getByText(/Fixed list: TV first, then laptop, then tablet/)).toBeInTheDocument();
   });
 
   it("explains an unavailable catalogue without inventing devices", () => {
     render(<DevicesInfo devices={null} />);
-    expect(screen.getByText("The device list is not available. Check that VideoSuite is installed, then reopen this tab.")).toBeInTheDocument();
+    expect(screen.getByText("The device list is not available. Check that the comparison engine is installed.")).toBeInTheDocument();
     expect(screen.queryAllByRole("article")).toHaveLength(0);
   });
 

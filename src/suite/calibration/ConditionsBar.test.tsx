@@ -26,7 +26,8 @@ it.each(["missing", "audio", "filesystem", "no path"])("explains how to fix %s s
   installFetch(url => url === `${API}/suite/calibration/status?kit=A` ? jsonResponse(200, statusDoc()) : unexpectedFetch(url));
   const { container } = render(<Harness value={value} />);
   await screen.findByRole("textbox", { name: "TV software" });
-  expect(screen.getByText(kind === "no path" ? /%LOCALAPPDATA%\\VideoComparator\\suite\\settings.json/ : /D:\\Owner <img src=x>\\settings.json/)).toBeVisible();
+  expect(screen.getByText("Open your settings file in a text editor.")).toBeVisible();
+  expect(screen.getByText(kind === "no path" ? /%LOCALAPPDATA%\\VideoComparator\\suite\\settings.json/ : /D:\\Owner <img src=x>\\settings.json/)).toBeInTheDocument();
   expect(container.querySelector("pre")?.textContent).toBe(JSON.stringify({ schema: "videosuite-settings/1", devices: { sony_bravia_8_ii: { usb_filesystem: "exfat", audio_output: "tv_speakers" } } }, null, 2));
   expect(screen.getByText(/audio output: tv_speakers \| soundbar \| avr/i)).toHaveTextContent("USB file system: exfat | fat32 | ntfs");
   expect(screen.getByText(/save the file, then press Check settings again/)).toBeVisible();

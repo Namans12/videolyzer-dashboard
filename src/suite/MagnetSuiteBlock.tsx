@@ -1,5 +1,5 @@
 import { errorKindSentence } from "./messages";
-import { deviceName, PARTIAL_TEXT } from "./verdict";
+import { deviceName, noLongDashes, PARTIAL_TEXT } from "./verdict";
 import { VerdictBadge } from "./VerdictBadge";
 import type { BestPlayer } from "./types";
 
@@ -20,10 +20,10 @@ export function MagnetSuiteBlock({ suite }: { suite: unknown }) {
   const status = text(s?.status);
   if (!s || !["ok", "unavailable", "error", "skipped"].includes(status ?? "")) return <div
     className="suite-magnet"
-    aria-label="VideoSuite result"
+    aria-label="Comparison engine result"
   >
-    <p className="suite-magnet-title">VideoSuite</p>
-    <p>VideoSuite result not readable.</p>
+    <p className="suite-text suite-magnet-title">Comparison engine</p>
+    <p className="suite-text">The comparison engine result is not readable.</p>
   </div>;
   const record = object(s.record);
   const source = object(record?.source);
@@ -31,28 +31,28 @@ export function MagnetSuiteBlock({ suite }: { suite: unknown }) {
   const best = Object.entries(object(s.best_player) ?? {}).filter(
     (entry): entry is [string, BestPlayer] => bestPlayer(entry[1])
   );
-  return <div className="suite-magnet" aria-label="VideoSuite result">
-    <p className="suite-magnet-title">VideoSuite</p>
+  return <div className="suite-magnet" aria-label="Comparison engine result">
+    <p className="suite-text suite-magnet-title">Comparison engine</p>
 
     {status === "unavailable"
-      && <p>VideoSuite not available: {text(s.message) ?? "VideoSuite is not available."}</p>}
+      && <p className="suite-text">The comparison engine is not available: {noLongDashes(text(s.message) ?? "The comparison engine is not available.")}</p>}
 
     {status === "error"
-      && <p>VideoSuite could not score this file: {text(s.message) ?? errorKindSentence(text(s.error_kind))}
+      && <p className="suite-text">The app could not score this file: {noLongDashes(text(s.message) ?? errorKindSentence(text(s.error_kind)))}
       </p>}
 
     {status === "skipped"
-      && <p>VideoSuite skipped this file: {text(s.message) ?? "no reason given"}</p>}
+      && <p className="suite-text">The app skipped this file: {noLongDashes(text(s.message) ?? "no reason given")}</p>}
 
     {status === "ok"
       && <>
         {s.partial === true
           && <>
-            <p className="suite-partial">{PARTIAL_TEXT}</p>
+            <p className="suite-text suite-partial">{PARTIAL_TEXT}</p>
             {Array.isArray(source?.caveats)
               && <ul>
                 {source.caveats.filter((v): v is string => typeof v === "string").map((v, i) => <li key={i}>
-                  {v}
+                  {noLongDashes(v)}
                 </li>)}
               </ul>}
           </>}
@@ -62,16 +62,16 @@ export function MagnetSuiteBlock({ suite }: { suite: unknown }) {
             const key = `${id}/${bp.player}`;
             const row = playback && Object.hasOwn(playback, key) ? object(playback[key]) : null;
             return <div key={id}>
-              <p>
+              <p className="suite-text">
                 {deviceName(id)}: {bp.label}
                 {" "}
                 <VerdictBadge verdict={bp.verdict} evidence={text(row?.evidence)} /></p>
-              <p className="suite-muted">{bp.reason}</p>
+              <p className="suite-text suite-muted">{noLongDashes(bp.reason)}</p>
             </div>;
           })
-          : <p>No player recommendation in this result.</p>}
+          : <p className="suite-text">No player recommendation in this result.</p>}
 
-        {text(s.tool_version) && <p className="suite-muted">VideoSuite {text(s.tool_version)}</p>}
+        {text(s.tool_version) && <p className="suite-text suite-muted">Comparison engine {text(s.tool_version)}</p>}
       </>}
   </div>;
 }

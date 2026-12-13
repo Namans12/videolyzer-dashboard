@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   asPublicSnapshot, asQuickDocument, asRankDocument, asRunDetail, asRunJob, asRunList, asRunResult, buildRunRequest,
-  chooseDevice, ContractViolation, defaultForm, supportedDevices,
+  chooseDevice, ContractViolation, defaultForm, formFromRequest, formProblem, supportedDevices, switchInput,
 } from "./types";
 import type { CompareForm } from "./types";
 import {
@@ -187,6 +187,18 @@ describe("run request construction", () => {
     expect(buildRunRequest(form)).not.toHaveProperty("paths");
   });
 
+  it("keeps the owner's depth for files while magnets are shown, and refills a form from a request", () => {
+    const quickFiles = switchInput({ ...defaultForm("files", devices), depth: "quick" }, "magnets");
+    expect(quickFiles.depth).toBe("quick");
+    expect(switchInput(quickFiles, "files").depth).toBe("quick");
+    expect(switchInput(switchInput(defaultForm("files", devices), "magnets"), "files").depth).toBe("full");
+    const form = { ...filesForm(), pathsText: "D:\\Movies\\A.mkv\nD:\\Movies\\B.mkv", depth: "quick" as const, fs: "fat32" as const };
+    expect(formFromRequest(buildRunRequest(form))).toMatchObject({
+      inputKind: "files", pathsText: form.pathsText, depth: "quick", fs: "fat32", results: form.results, device: form.device,
+      primaryPlayer: form.primaryPlayer, includeAlternatives: form.includeAlternatives, lang: form.lang,
+    });
+  });
+
   it("takes device conditions from the chosen device only", () => {
     const tv = filesForm({ fs: "fat32", audioOutput: "soundbar" });
     const laptop = chooseDevice(tv, "vivobook_pro_16x", devices);
@@ -207,5 +219,25 @@ describe("run request construction", () => {
     missing.devices = missing.devices.filter((d) => d.id !== "vivobook_pro_16x");
     expect(supportedDevices(missing).map((o) => o.id)).toEqual(["sony_bravia_8_ii", "galaxy_tab_s9_ultra"]);
     expect(supportedDevices(null)).toEqual([]);
+  });
+});
+
+describe("formProblem and the language field", () => {
+  const two = (form: CompareForm): CompareForm => ({ ...form, pathsText: "D:\\Movies\\A.mkv\nD:\\Movies\\B.mkv", lang: "english" });
+
+  it("does not block Best overall for a bad language (the field is not shown then)", () => {
+    const form = { ...two(defaultForm("files", devicesDoc())), results: "overall" as const };
+    expect(formProblem(form, devicesDoc())).toBeNull();
+    expect(buildRunRequest(form).lang).toBe("eng");
+  });
+
+  it("still asks for a good language when a device answer is wanted", () => {
+    for (const results of ["device", "both"] as const) {
+      const form = { ...two(defaultForm("files", devicesDoc())), results };
+      expect(formProblem(form, devicesDoc())).toBe("Language must be a code such as eng or pt-BR.");
+    }
+    const ok = { ...two(defaultForm("files", devicesDoc())), results: "device" as const, lang: "pt-BR" };
+    expect(formProblem(ok, devicesDoc())).toBeNull();
+    expect(buildRunRequest(ok).lang).toBe("pt-BR");
   });
 });

@@ -5,7 +5,7 @@ import { VerdictBadge } from "./VerdictBadge";
 
 export function DeviceCard({ group }: { group: DeviceGroup }) {
   return <article className="suite-device-card" aria-label={group.deviceLabel}>
-    <h4>{group.deviceLabel}</h4>
+    <h4 className="suite-heading">{group.deviceLabel}</h4>
 
     {group.best
       && <BestPlayerHint
@@ -18,18 +18,18 @@ export function DeviceCard({ group }: { group: DeviceGroup }) {
       const { issues, hdrNote } = foldIssues(result.issues);
       const usb = usbLine(result);
       return <section className="suite-player" key={row.key}>
-        <h5>
+        <h5 className="suite-heading">
           {row.playerLabel}
           {row.isDefault ? " (default player)" : ""}
         </h5>
 
-        <p>
+        <p className="suite-text">
           <VerdictBadge verdict={result.verdict} evidence={result.evidence} /> Score: {
             scoreText(result.score, result.score_range)
           }</p>
 
-        <p>You will see: {result.effective_hdr}; audio: {result.effective_audio ?? "none"}</p>
-        {usb && <p>{usb}</p>}
+        <p className="suite-text">You will see: {result.effective_hdr}; audio: {result.effective_audio ?? "none"}</p>
+        {usb && <p className="suite-text">{usb}</p>}
 
         {issues.length || hdrNote
           ? <ul className="suite-issues">
@@ -41,7 +41,7 @@ export function DeviceCard({ group }: { group: DeviceGroup }) {
             </li>)}
             {hdrNote && <li data-severity="info">{hdrNote}</li>}
           </ul>
-          : <p className="suite-muted">No issues reported.</p>}
+          : <p className="suite-text suite-muted">No issues reported.</p>}
 
         {result.hints.length > 0
           && <ul>

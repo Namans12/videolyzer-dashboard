@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  apiErrorSentence, compareRunText, detailText, errorKindSentence, estimateText,
+  apiErrorSentence, friendlyApiSentence, compareRunText, detailText, errorKindSentence, estimateText,
   pairProgressText, pairsDoneText, parseProgressLine, SATURATION_NOTE,
   summarizeCompareEvents, suiteReady, versionBanner,
 } from "./messages";
@@ -16,34 +16,34 @@ describe("plain status sentences", () => {
     [409, "a comparison is already running", "Busy: a comparison is already running"],
     [415, "Content-Type must be application/json", "The request was refused: Content-Type must be application/json"],
     [422, "paths: List should have at most 50 items after validation, not 51", "The request is not valid: paths: List should have at most 50 items after validation, not 51"],
-    [503, "VideoSuite is not installed (set VIDEOSUITE_PYTHON and VIDEOSUITE_ROOT)", "VideoSuite is not available: VideoSuite is not installed (set VIDEOSUITE_PYTHON and VIDEOSUITE_ROOT)"],
+    [503, "VideoSuite is not installed (set VIDEOSUITE_PYTHON and VIDEOSUITE_ROOT)", "The comparison engine is not available: VideoSuite is not installed (set VIDEOSUITE_PYTHON and VIDEOSUITE_ROOT)"],
     [502, "VideoSuite failed.", "The Dashboard reported an error (HTTP 502): VideoSuite failed."],
     [409, "", "Busy."], [500, "", "The Dashboard reported an error (HTTP 500)."],
   ] as const)("formats HTTP %s", (status, detail, expected) => {
     expect(apiErrorSentence(status, detail)).toBe(expected);
   });
   it.each([
-    ["usage", "VideoSuite refused the request (a bad option or device profile)."],
-    ["no_files", "VideoSuite could not read any of the files."],
-    ["ffprobe_missing", "ffprobe was not found, so VideoSuite cannot read the files. Reinstall the Comparizer."],
+    ["usage", "The comparison engine refused the request (a bad option or device profile)."],
+    ["no_files", "The app could not read any of the files."],
+    ["ffprobe_missing", "ffprobe was not found, so the app cannot read the files. Reinstall the Comparizer."],
     ["failed_pairs", "Some comparison pairs failed; the pairs that finished are used."],
-    ["contract", "VideoSuite returned an answer the Dashboard cannot use."],
-    ["timeout", "VideoSuite took too long and was stopped."],
-    ["failed", "VideoSuite failed."],
-    ["unavailable", "VideoSuite is not installed or cannot be started."],
-    ["busy", "Another suite job holds the slot; wait for it to finish and try again."],
-    ["internal", "The Dashboard hit an internal error while running VideoSuite."],
+    ["contract", "The comparison engine returned an answer the app cannot use."],
+    ["timeout", "The comparison engine took too long and was stopped."],
+    ["failed", "The comparison engine failed."],
+    ["unavailable", "The comparison engine is not installed or cannot be started."],
+    ["busy", "Another job is running. Wait for it to finish and try again."],
+    ["internal", "The app hit an internal error while running the comparison engine."],
     [null, "The job failed."], ["weird", "The job failed."],
   ])("formats job error %s", (kind, expected) => {
     expect(errorKindSentence(kind)).toBe(expected);
   });
   it.each([
-    ["ok", "ok", "VideoSuite 0.4.0 is ready.", null],
-    ["too_old", "warn", "The installed VideoSuite is too old for this screen.", "M"],
-    ["unavailable", "error", "VideoSuite is not installed or cannot be found.", "M"],
-    ["error", "error", "VideoSuite did not answer the version check.", "M"],
-    ["unchecked", "warn", "The Dashboard could not check the VideoSuite version.", "M"],
-    ["strange", "error", "VideoSuite reported an unknown status.", "M"],
+    ["ok", "ok", "The comparison engine is ready.", null],
+    ["too_old", "warn", "The installed comparison engine is too old for this screen.", "M"],
+    ["unavailable", "error", "The comparison engine is not installed or cannot be found.", "M"],
+    ["error", "error", "The comparison engine did not answer the version check.", "M"],
+    ["unchecked", "warn", "The app could not check the comparison engine version.", "M"],
+    ["strange", "error", "The comparison engine reported an unknown status.", "M"],
   ])("formats version status %s", (status, tone, text, detail) => {
     const state: VersionState = { kind: "loaded", info: versionInfo({ status: status!, message: "M" }) };
     expect(versionBanner(state)).toEqual({ tone, text, detail });
@@ -52,8 +52,9 @@ describe("plain status sentences", () => {
   it("handles pending and failed checks and empty version messages", () => {
     const loading: VersionState = { kind: "loading" };
     const failed: VersionState = { kind: "failed", status: 0, detail: "" };
-    expect(versionBanner(loading)).toEqual({ tone: "info", text: "Checking VideoSuite…", detail: null });
-    expect(versionBanner(failed)).toEqual({ tone: "error", text: apiErrorSentence(0, ""), detail: null });
+    expect(versionBanner(loading)).toEqual({ tone: "info", text: "Checking the comparison engine…", detail: null });
+    expect(versionBanner(failed)).toEqual({ tone: "error", text: "The app is not answering. Check that it is still running, then try again.", detail: null });
+    expect(versionBanner({ kind: "failed", status: 500, detail: "" }).text).not.toMatch(/HTTP|Dashboard/);
     expect(suiteReady(loading)).toBe(false);
     expect(suiteReady(failed)).toBe(false);
     expect(versionBanner({ kind: "loaded", info: versionInfo({ status: "too_old", message: "" }) }).detail).toBeNull();
@@ -67,8 +68,8 @@ describe("plain status sentences", () => {
     expect(compareRunText(files, top)).toBe(expected);
   });
   it("uses only the supplied CLI estimate", () => {
-    expect(estimateText({ pairs: 3, minutes: 12 }, "fast")).toBe("VideoSuite's own rough estimate: about 12 minutes for 3 pair(s) (fast).");
-    expect(estimateText({ pairs: 3, minutes: 12 })).toBe("VideoSuite's own rough estimate: about 12 minutes for 3 pair(s).");
+    expect(estimateText({ pairs: 3, minutes: 12 }, "fast")).toBe("The app's own rough estimate: about 12 minutes for 3 pair(s) (fast).");
+    expect(estimateText({ pairs: 3, minutes: 12 })).toBe("The app's own rough estimate: about 12 minutes for 3 pair(s).");
   });
   it("describes pair progress and finished counts", () => {
     const pair: CurrentPair = { pair: 1, pairs: 3, label: "A vs B", percent: null, elapsedMin: null, etaMin: null };
@@ -168,5 +169,15 @@ assert.equal(sat.saturated, true);
 assert.equal(summarizeCompareEvents(events).saturated, false);
 
     expect(detailText({ detail: [{ loc: ["body", "paths"], msg: "invalid", input: ["C:\\secret\\a.mkv"] }] })).not.toContain("secret");
+  });
+});
+
+describe("friendlyApiSentence", () => {
+  it("turns backend sentences into plain ones with the raw text kept for Details", () => {
+    const raw = apiErrorSentence(500, "boom");
+    const out = friendlyApiSentence(raw);
+    expect(out.message).not.toMatch(/HTTP|Dashboard|\d{3}/);
+    expect(out.details).toBe(raw);
+    expect(friendlyApiSentence(apiErrorSentence(0, "")).message).toBe("The app is not answering. Check that it is still running, then try again.");
   });
 });

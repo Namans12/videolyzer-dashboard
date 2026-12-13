@@ -63,7 +63,7 @@ describe("device score cards", () => {
   it("shows full long non-ASCII names", () => {
     const rec = scoreRecord(); rec.source.path = "D:\\" + "x".repeat(300) + " & 100% Спайдер.mkv"; delete rec.source.real_name;
     render(<ScoreResults records={[rec]} devices={null} />);
-    expect(screen.getByText(rec.source.path)).toBeVisible(); expect(screen.getByRole("heading", { name: rec.source.path.slice(3) })).toBeVisible();
+    expect(screen.getByText(rec.source.path)).toBeInTheDocument(); expect(screen.getByRole("heading", { name: rec.source.path.slice(3) })).toBeVisible();
   });
   it("shows empty state", () => { render(<ScoreResults records={[]} devices={null} />); expect(screen.getByText(NO_RECORDS_TEXT)).toBeVisible(); });
 });

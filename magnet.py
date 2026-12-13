@@ -454,6 +454,12 @@ def fetch_magnet_metadata(
         _check_temp_disk_space(workdir)
         emit("Starting libtorrent session…")
 
+        # Check the link first so a malformed one never touches the network.
+        try:
+            params = lt.parse_magnet_uri(magnet_uri)
+        except (ValueError, RuntimeError) as exc:
+            raise ValueError("Invalid magnet URI") from exc
+
         # Fix 3: richer session settings for faster peer discovery.
         # listen_port is parameterized so multiple concurrent sessions
         # (used by /compare-magnets/) can run side by side without port collisions.
@@ -468,10 +474,6 @@ def fetch_magnet_metadata(
         for host, port in _DHT_ROUTERS:
             session.add_dht_router(host, port)
 
-        try:
-            params = lt.parse_magnet_uri(magnet_uri)
-        except (ValueError, RuntimeError) as exc:
-            raise ValueError("Invalid magnet URI") from exc
         params.save_path = workdir
         if not use_default_scorer or metadata_only:
             # Public ut_metadata works in upload_mode (real loopback regression).

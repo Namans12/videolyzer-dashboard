@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorSentence, postScore } from "./api";
-import { suiteReady } from "./messages";
+import { friendlyApiSentence, suiteReady } from "./messages";
 import type { VersionState } from "./messages";
 import { checkLang, checkPaths, DEFAULT_CHOOSER, toDeviceOptions } from "./paths";
 import { chooserBlockReason, isScoreDocument, loadSuiteStatus } from "./screen";
@@ -14,6 +14,7 @@ import { ScoreResults } from "./ScoreResults";
 import { ComparePanel } from "./ComparePanel";
 import { SettingsPanel } from "./SettingsPanel";
 import "./suite.css";
+import { ErrorBox } from "../ui";
 
 export function SuiteScreen() {
   const [version, setVersion] = useState<VersionState>({ kind: "loading" });
@@ -118,7 +119,7 @@ export function SuiteScreen() {
     <EvidenceLegend />
 
     <section className="suite-section" aria-label="Choose files">
-      <h2>1. Choose files</h2>
+      <h2 className="suite-heading">1. Choose files</h2>
       <FileChooser
         value={chooser}
         onChange={setChooser}
@@ -129,22 +130,22 @@ export function SuiteScreen() {
     </section>
 
     <section className="suite-section" aria-label="Device check">
-      <h2>2. Device check</h2>
-      <button type="button" disabled={scoreDisabled} onClick={startScore}>
+      <h2 className="suite-heading">2. Device check</h2>
+      <button type="button" className="primary-button suite-btn" disabled={scoreDisabled} onClick={startScore}>
         {startingScore ? "Starting…" : "Score files"}
       </button>
 
-      {scoreStartError && <p role="alert">{scoreStartError}</p>}
+      {scoreStartError && <ErrorBox {...friendlyApiSentence(scoreStartError)} />}
       <JobMessage label="Score" job={score} />
       {score.status === "running"
-        && <button type="button" disabled={score.cancelRequested} onClick={() => void score.cancel()}>Cancel</button>}
+        && <button type="button" className="secondary-button suite-btn" disabled={score.cancelRequested} onClick={() => void score.cancel()}>Cancel</button>}
 
       {score.status === "done" && isScoreDocument(score.results)
         && <ScoreResults records={score.results.records} devices={devices} />}
     </section>
 
     <section className="suite-section" aria-label="Compare and rank">
-      <h2>3. Compare and rank</h2>
+      <h2 className="suite-heading">3. Compare and rank</h2>
       <ComparePanel
         paths={check.paths}
         options={toDeviceOptions(chooser)}

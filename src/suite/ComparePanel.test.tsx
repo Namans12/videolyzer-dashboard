@@ -74,7 +74,7 @@ describe("compare chain", () => {
     expect(screen.getByText("3 file(s) chosen; up to 3 are compared (at most 3 pair(s)).")).toBeVisible();
     start(); await tick(1);
     expect(bodyOf(fetch, "/suite/compare")).toEqual({ paths, out_dir: out, mode: "fast", top: 4 });
-    expect(screen.getByText("VideoSuite's own rough estimate: about 12 minutes for 3 pair(s) (fast).")).toBeVisible();
+    expect(screen.getByText("The app's own rough estimate: about 12 minutes for 3 pair(s) (fast).")).toBeVisible();
     expect(screen.getByRole("progressbar")).toHaveAttribute("value", "25");
     expect(screen.getByText(/Pair 2 of 3:.*25%/)).toBeVisible(); expect(screen.getByText(/1 of 3 pair\(s\) finished/)).toBeVisible();
     await tick(1600); await tick(5);
@@ -94,12 +94,12 @@ describe("compare chain", () => {
     });
     render(<ComparePanel {...props()} />); start(); await tick(10);
     expect(callsTo(fetch, "/suite/rank")).toHaveLength(kind === "failed_pairs" ? 1 : 0);
-    expect(screen.getByText(kind === "failed_pairs" ? "Some comparison pairs failed; the pairs that finished are used." : "VideoSuite took too long and was stopped.")).toBeVisible();
+    expect(screen.getByText(kind === "failed_pairs" ? "Some comparison pairs failed; the pairs that finished are used." : "The comparison engine took too long and was stopped.")).toBeVisible();
     if (kind === "failed_pairs") expect(screen.getByText("Failed pair: clip_a_crf18.mkv vs clip_c_crf26.mp4")).toBeVisible();
   });
   it("shows a 409 start error without polling", async () => {
     const fetch = installFetch(url => url === API + "/suite/compare" ? jsonResponse(409, { detail: "a comparison is already running" }) : unexpectedFetch(url));
-    render(<ComparePanel {...props()} />); start(); await tick(); expect(screen.getByRole("alert")).toHaveTextContent("Busy: a comparison is already running"); expect(fetch).toHaveBeenCalledTimes(1);
+    render(<ComparePanel {...props()} />); start(); await tick(); expect(screen.getByRole("alert")).toHaveTextContent("The app is busy with another job"); expect(screen.getByRole("alert")).toHaveTextContent("Busy: a comparison is already running"); expect(screen.getByText("Details")).toBeVisible(); expect(fetch).toHaveBeenCalledTimes(1);
   });
   it("guards pending compare start and ignores completion after unmount", async () => {
     const pending = deferred<Response>(); const fetch = installFetch(url => url === API + "/suite/compare" ? pending.promise : unexpectedFetch(url));

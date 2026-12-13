@@ -369,7 +369,7 @@ def test_false_alternatives_selects_only_just_player_in_real_emitter(tmp_path):
 
 
 @pytest.mark.parametrize('cancelled,kind,message', [(True, 'failed', 'cancelled'),
-                                                 (False, 'timeout', 'time budget (300 s) used up')])
+                                                 (False, 'timeout', 'This link took too long to read.')])
 def test_partial_budget_and_cancel_preserve_explicit_errors(cancelled, kind, message):
     client = PartialSuite()
     rows = entries()[:1]
@@ -440,13 +440,13 @@ def test_both_magnets_keep_overall_when_settings_change_while_reading_facts(seam
 
 
 ERROR_CASES = [
-    (TimeoutError('metadata wait expired'), 'timeout', 'No peers answered within 90 seconds'),
+    (TimeoutError('metadata wait expired'), 'timeout', 'No one is sharing this torrent right now'),
     (ValueError('Invalid magnet URI'), 'invalid_uri', 'This magnet link or its selected video entry is invalid'),
     (RuntimeError('native session failed'), 'torrent_runtime', 'The torrent engine failed'),
     (OSError(28, 'disk full'), 'disk_space', 'Not enough free space'),
     (PermissionError('denied'), 'storage', 'The app could not read or write its temporary torrent files'),
     (magnet.NoFreePort('pool full'), 'busy', 'All torrent connections are busy'),
-    (LookupError('unexpected shape'), 'internal', 'An unexpected error'),
+    (LookupError('unexpected shape'), 'internal', 'The app could not read this link.'),
 ]
 
 
@@ -475,7 +475,7 @@ def test_magnet_diagnostics_redact_uris_tokens_and_control_characters(caplog):
 
 def test_metadata_timeout_during_selected_fetch_reports_actual_discovery_budget(caplog):
     kind, reason = cr._magnet_failure(magnet.MagnetMetadataTimeout(12.5), MAGNET, 'partial_facts')
-    assert kind == 'timeout' and 'No peers answered within 12.5 seconds' in reason
+    assert kind == 'timeout' and 'No one is sharing this torrent right now' in reason
     assert 'MagnetMetadataTimeout' in caplog.text
 
 
@@ -572,3 +572,142 @@ def test_missing_libtorrent_retains_unavailable_handling(seams, tmp_path, monkey
             cr.execute_run(run_id, client, lease=lease)
             assert all('Torrent support is unavailable.' in c['reason'] for c in cr.store.get(run_id)['candidates'])
     assert 'MagnetUnavailable' in caplog.text
+
+
+# ---- parallel magnet planning and plain reasons ----
+
+def plan_with_fake(seams, monkeypatch, n, fake):
+    import jobs
+    uris = ['magnet:?xt=urn:btih:%040x' % (i + 1) for i in range(n)]
+    monkeypatch.setattr(cr, '_torrent', fake)
+    raw = dict(input_kind='magnets', results='overall', depth='quick',
+               magnets=[dict(uri=u, file_index=None) for u in uris])
+    run_id = cr.store.create(cc.validate_run_request(raw))
+    job_id = jobs.jobs.create('comparison_plan', run_id=run_id)
+    cr.store.update(run_id, job_id=job_id)
+    return uris, run_id, job_id, jobs
+
+
+def one_video(i):
+    return dict(files=[dict(index=0, name='V%d.mkv' % i, size_bytes=1000 + i, verdict='good')], analyses=[])
+
+
+def test_six_links_are_read_in_parallel(seams, monkeypatch):
+    import time
+    def fake(uri, *a, **k):
+        time.sleep(0.3)
+        return one_video(int(uri[-4:], 16))
+    uris, run_id, job_id, jobs = plan_with_fake(seams, monkeypatch, 6, fake)
+    start = time.monotonic()
+    cr.plan_run(run_id, PartialSuite())
+    assert time.monotonic() - start < 1.0
+    assert cr.store.get(run_id)['stage'] == 'awaiting_confirmation'
+
+
+def test_parallel_planning_keeps_input_order_and_ids(seams, monkeypatch):
+    import time
+    def fake(uri, *a, **k):
+        n = int(uri[-4:], 16)
+        time.sleep(0.5 - 0.08 * n)          # later links finish first
+        return one_video(n)
+    uris, run_id, job_id, jobs = plan_with_fake(seams, monkeypatch, 5, fake)
+    cr.plan_run(run_id, PartialSuite())
+    cands = cr.store.get(run_id)['candidates']
+    assert [c['candidate_id'] for c in cands] == ['c0', 'c1', 'c2', 'c3', 'c4']
+    assert [c['uri'] for c in cands] == uris
+    assert [c['size'] for c in cands] == [1001, 1002, 1003, 1004, 1005]
+
+
+def test_one_failing_link_does_not_stop_the_others(seams, monkeypatch):
+    def fake(uri, *a, **k):
+        if uri.endswith('2'):
+            raise TimeoutError('metadata wait expired')
+        return one_video(int(uri[-4:], 16))
+    uris, run_id, job_id, jobs = plan_with_fake(seams, monkeypatch, 3, fake)
+    cr.plan_run(run_id, PartialSuite())
+    cands = cr.store.get(run_id)['candidates']
+    assert [c['status'] for c in cands] == ['pending', 'failed', 'pending']
+    assert 'No one is sharing this torrent right now' in cands[1]['reason']
+
+
+def test_all_timeouts_get_the_connection_reason(seams, monkeypatch):
+    def fake(uri, *a, **k):
+        raise TimeoutError('metadata wait expired')
+    uris, run_id, job_id, jobs = plan_with_fake(seams, monkeypatch, 3, fake)
+    cr.plan_run(run_id, PartialSuite())
+    cands = cr.store.get(run_id)['candidates']
+    assert [c['status'] for c in cands] == ['failed'] * 3
+    assert all(c['reason'] == 'None of the links could be reached. Check your internet connection or firewall, then try again.'
+               for c in cands)
+
+
+def test_unavailable_link_tells_the_other_workers_to_stop(seams, monkeypatch):
+    import time, threading
+    stopped, started = [], threading.Event()
+    def fake(uri, skip, emit, cancel, **k):
+        if uri.endswith('1'):
+            started.wait(2)
+            raise magnet.MagnetUnavailable('Torrent support is unavailable.')
+        started.set()
+        for _ in range(200):
+            if cancel():
+                stopped.append(uri)
+                raise RuntimeError('Cancelled')
+            time.sleep(0.02)
+        return one_video(2)
+    uris, run_id, job_id, jobs = plan_with_fake(seams, monkeypatch, 3, fake)
+    cr.plan_run(run_id, PartialSuite())
+    assert jobs.jobs.get(job_id)['error_kind'] == 'unavailable'
+    deadline = time.monotonic() + 2.0
+    while len(stopped) < 2 and time.monotonic() < deadline:
+        time.sleep(0.02)
+    assert len(stopped) == 2
+
+
+def test_cancel_during_parallel_planning_ends_promptly(seams, monkeypatch):
+    import time
+    def fake(uri, skip, emit, cancel, **k):
+        for _ in range(100):
+            if cancel():
+                raise RuntimeError('Cancelled')
+            time.sleep(0.05)
+        return one_video(1)
+    uris, run_id, job_id, jobs = plan_with_fake(seams, monkeypatch, 6, fake)
+    threading = __import__('threading')
+    threading.Timer(0.2, lambda: jobs.jobs.request_cancel(job_id)).start()
+    start = time.monotonic()
+    cr.plan_run(run_id, PartialSuite())
+    assert time.monotonic() - start < 2.0
+    assert cr.store.get(run_id)['stage'] == 'cancelled'
+    assert jobs.jobs.get(job_id)['status'] == 'cancelled'
+
+
+def test_cancelled_magnet_run_reports_unread_links_and_steps(seams, tmp_path, monkeypatch):
+    import jobs
+    fake_torrent(monkeypatch, tmp_path)
+    original = magnet.run_magnet_job_threaded
+    def torrent(uri, *args, **kwargs):
+        if not kwargs.get('metadata_only'):
+            raise RuntimeError('Cancelled')
+        return original(uri, *args, **kwargs)
+    monkeypatch.setattr(magnet, 'run_magnet_job_threaded', torrent)
+    client = RealPartialSuite(tmp_path)
+    run_id = planned(request(), client)
+    job_id, lease = confirmed(run_id, client, slot='score_rank')
+    cr.execute_run(run_id, client, lease=lease)
+    result = cr.store.result(run_id)
+    messages = [f['message'] for f in result['failures']]
+    assert messages and all(m == 'The run was cancelled before this link was read.' for m in messages)
+    events = [e['msg'] for e in jobs.jobs.get(job_id)['events']]
+    assert any('Reading link 1 of ' in e for e in events)
+
+
+def test_plain_error_sentences_and_candidate_reasons():
+    from suite_client import SuiteError
+    assert cr._classify(SuiteError('timeout', 'videosuite quick timed out.'))[1] == 'The comparison took too long and was stopped.'
+    assert cr._classify(SuiteError('failed', 'videosuite facts exited with code 1.'))[1] == 'The comparison could not finish.'
+    assert cr._classify(RuntimeError('x'))[1] == 'Something went wrong inside the app.'
+    rows = cr._run_candidates([dict(path='a', id=None, status='unreadable', reason="[Errno 13] Permission denied: 'D:\\a'", size=None, mtime_ns=None),
+                               dict(path='b', id=None, status='unreadable', reason='The file changed while it was being read.', size=None, mtime_ns=None)])
+    assert rows[0]['reason'] == 'The app could not read this file.'
+    assert rows[1]['reason'] == 'The file changed while it was being read.'

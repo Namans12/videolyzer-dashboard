@@ -110,7 +110,7 @@ it("explains disconnected drives and a concurrent folder build", async () => {
   missing = false;
   fireEvent.click(screen.getByRole("button", { name: "Plan kit" }));
   await screen.findByText(/Estimated total:/);
-  fireEvent.click(screen.getByRole("button", { name: "Prepare kit" })); expect(await screen.findByText(/build already running/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Prepare kit" })); expect(await screen.findByText(/app is busy with another job/)).toBeVisible(); expect(screen.getByText(/build already running/)).toBeInTheDocument();
 });
 it("reloads the saved offline descriptor without planning, probing or building", async () => {
   const descriptor = { test: "T16", player: "builtin_usb", title: "Saved offline test", class: "informational", rule: null, instruction: "Play", question: "Played?", outcomes: [], conditions: [], manual: true, file: null,

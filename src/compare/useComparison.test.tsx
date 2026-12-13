@@ -201,6 +201,27 @@ describe("useComparison", () => {
     expect(bodyOf(fetch, "/comparison/runs/run-0001/cancel")).toEqual({});
   });
 
+  it("cancels a never-started plan on the server when reset, and reports the run found after a reload", async () => {
+    const http = publicSnapshotsHttp();
+    const planJob = http.plan_job as Json;
+    const run = planJob.run as Json;
+    const fetch = installFetch((url, init) => {
+      if (url === `${API}/comparison/runs` && init?.method !== "POST") return jsonResponse(200, { runs: [run] });
+      if (url === `${API}/comparison/runs/run-0001`) return jsonResponse(200, { run, result: null });
+      if (url === `${API}/comparison/runs/run-0001/cancel`) return jsonResponse(200, { run_id: "run-0001", stage: "cancelled" });
+      return unexpectedFetch(url);
+    });
+    const { result } = renderHook(() => useComparison());
+    await tick(0);
+    await tick(0);
+    expect(result.current.restored?.run_id).toBe("run-0001");
+    await act(async () => { result.current.reset(); });
+    await tick(0);
+    expect(callsTo(fetch, "/comparison/runs/run-0001/cancel")).toHaveLength(1);
+    expect(result.current.run).toBeNull();
+    expect(result.current.restored).toBeNull();
+  });
+
   it("prefers the newest finished run on reconnect and offers to discard an older pending plan", async () => {
     const done = localJustPlayerAlternatives();
     const oldPlan = { ...((publicSnapshotsHttp().plan_job as Json).run as Json), run_id: "run-0000" };

@@ -29,7 +29,7 @@ export function checkPaths(text: string): { paths: string[]; problems: string[] 
     if (!seen.has(identity)) { seen.add(identity); paths.push(p); }
   });
   if (paths.length === 0 && problems.length === 0) problems.push("Enter at least one video file path (one per line).");
-  if (paths.length > MAX_PATHS) problems.push(`Too many files: ${paths.length}. VideoSuite takes at most ${MAX_PATHS} at a time.`);
+  if (paths.length > MAX_PATHS) problems.push(`Too many files: ${paths.length}. The app takes at most ${MAX_PATHS} at a time.`);
   return { paths, problems };
 }
 export function checkFolder(text: string): { folder: string | null; problem: string | null } {

@@ -1,7 +1,10 @@
-# Claude Code Development Guide
+# Backend Development Guide
 
-Read this first when picking up work on this repo. It encodes the conventions
-the codebase already follows so you don't re-litigate them.
+Backend code style and recipes for this repo. Read the root `CLAUDE.md` first
+(rules, repo map, tests); front-end look and text rules are in `docs/UI_RULES.md`.
+This file encodes the backend conventions the codebase already follows so you
+don't re-litigate them. (Updated 2026-11-16: the testing and running sections
+below replaced outdated advice.)
 
 ## Code style cheatsheet
 
@@ -52,38 +55,29 @@ the codebase already follows so you don't re-litigate them.
 
 ## Testing your changes
 
-There is no test suite. The pragmatic verification pattern is:
+There IS a test suite: pytest for the backend (`tests/`, about 2200 tests) and
+Vitest for the front end (about 600 tests). Every change comes with tests, and
+both suites run in a scratch environment so the owner's real settings never
+leak in. The exact commands are in the root `CLAUDE.md` ("Tests") and the full
+explanation in `docs/TESTING.md`.
 
-```bash
-# 1. Backend module-level smoke
-python filename_intel.py    # has __main__ self-test
-python -c "from main import app; ..."   # ensures imports
-
-# 2. Live magnet test (slow — ~2 min per magnet)
-curl -X POST http://127.0.0.1:8000/compare-magnets/ \
-  -H 'Content-Type: application/json' \
-  -d '{"magnets":["magnet:?xt=...","magnet:?xt=..."]}'
-
-# Poll
-curl http://127.0.0.1:8000/job/<job_id>
-```
-
-When adding a parser/scorer, write a `if __name__ == "__main__":` block at
-the bottom that runs a sample and prints the output. This is the project's
-de facto unit testing.
+- Backend tests use fakes for torrents and external tools; no real network.
+- Do not run live magnet tests against the public network unless the current
+  plan names the links to use.
+- A `if __name__ == "__main__":` self-test in a parser module is fine as an
+  extra, never as a replacement for a pytest test.
 
 ## Running the stack
 
-```bash
-# Backend
-uvicorn main:app --reload --port 8000
+For development only (the owner uses the installed app):
 
-# Frontend
-npm run dev    # Vite, http://localhost:5173
+```powershell
+npm run dev:stack     # backend + front end, no reload (scripts\start-local.ps1)
 ```
 
-The frontend hard-codes `API = "http://127.0.0.1:8000"`. If you change the
-port, update `src/App.tsx`.
+Never use `--reload` for real use. The packaged app serves the built front end
+from the backend on one origin; in development the shared API base lives in
+`src/suite/config.ts`.
 
 ## What NOT to do
 
@@ -115,6 +109,10 @@ comparison — it adds trust + source tier on top of `tv_score`.
 
 ## Conventions for new MD docs
 
-- Markdown lives in `docs/`. Top-level `CLAUDE.md` is the *product spec*.
+- Markdown lives in `docs/`. Top-level `CLAUDE.md` is the short agent guide
+  (rules, map, conventions, tests); keep it under about 80 lines. The original
+  idea document is `docs/history/ORIGINAL_PRODUCT_SPEC.md` (history only).
+- Do not add new process or planning documents here; plans live in
+  `D:\Video Comparizer\docs\superpowers\` (entry point `START-HERE.md`).
 - Use this guide's tone: dense, declarative, with tables and code blocks.
 - No marketing language. No emoji in headings. No "Welcome to..." preambles.

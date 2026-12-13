@@ -21,6 +21,7 @@
 """
 from __future__ import annotations
 
+import concurrent.futures
 import copy
 import errno
 import hashlib
@@ -56,6 +57,14 @@ ORPHAN_DELETE_LIMIT = 100
 ORPHAN_SCAN_LIMIT = 1000
 _UNSET = object()
 FINAL_STAGES = ("done", "error", "cancelled")
+CANCELLED_UNREAD = "The run was cancelled before this link was read."
+KNOWN_UNREADABLE = ("The app could not read this file.",
+                    "The app could not read this file's details. It may be damaged or still downloading.",
+                    "The file changed while it was being read.")
+PLAIN_ERRORS = {"timeout": "The comparison took too long and was stopped.",
+                "failed": "The comparison could not finish.",
+                "contract": "The comparison could not finish.",
+                "internal": "Something went wrong inside the app."}
 PENDING_STAGES = ("planning", "selection_required", "awaiting_confirmation")
 SNAPSHOT_SCHEMA = "videosuite-record-snapshot/1"
 RESULT_SCHEMA = "videosuite-comparison-run/1"
@@ -412,11 +421,11 @@ def _snapshot_from_facts(paths: List[str], facts: Dict[str, Any]) -> Dict[str, A
             size = mtime = None
         reason = None
         if record is None:
-            reason = "could not be read"
+            reason = "The app could not read this file."
         elif record["source"].get("probe_coverage") == "failed":
-            reason = "could not be probed"
+            reason = "The app could not read this file's details. It may be damaged or still downloading."
         elif size is None or record["id"] != record_id(path, size, mtime):
-            reason = "the file changed while it was read"
+            reason = "The file changed while it was being read."
         if reason:
             candidates.append(dict(path=path, id=None, status="unreadable", reason=reason, size=size, mtime_ns=mtime))
         else:
@@ -430,9 +439,17 @@ def _snapshot_from_facts(paths: List[str], facts: Dict[str, Any]) -> Dict[str, A
             "candidates": candidates}
 
 
+def _plain_unreadable(candidate: Dict[str, Any]) -> Optional[str]:
+    reason = candidate["reason"]
+    if candidate["status"] == "ready" or reason is None or reason in KNOWN_UNREADABLE:
+        return reason
+    logger.info("unreadable file reason (raw): %s", reason)
+    return "The app could not read this file."
+
+
 def _run_candidates(suite_candidates: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [dict(candidate_id="c%d" % i, kind="file", path=c["path"], uri=None, file_index=None,
-                 status=c["status"], record_id=c["id"], reason=c["reason"], size=c["size"], mtime_ns=c["mtime_ns"])
+                 status=c["status"], record_id=c["id"], reason=_plain_unreadable(c), size=c["size"], mtime_ns=c["mtime_ns"])
             for i, c in enumerate(suite_candidates)]
 
 
@@ -516,6 +533,12 @@ def _report_refs(run_id: str) -> List[Dict[str, Any]]:
             for rid, entry in sorted(reports.items(), key=lambda item: item[1]["name"])]
 
 
+def _candidate_reason(candidate: Dict[str, Any], stage: str) -> str:
+    if candidate["status"] == "pending" and stage == "cancelled":
+        return CANCELLED_UNREAD
+    return candidate["reason"] or ""
+
+
 def _publish(run_id: str, stage: str, *, completed: List[str], overall: Any = None, device: Any = None,
              failures: Optional[List[Dict[str, Any]]] = None, compare_doc: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     snap = store.update(run_id, stage=stage)
@@ -524,7 +547,7 @@ def _publish(run_id: str, stage: str, *, completed: List[str], overall: Any = No
     candidates = snap["candidates"]
     submitted = len(candidates)
     readable = sum(1 for c in candidates if c["status"] == "ready")
-    failures = [dict(candidate_id=c["candidate_id"], stage="facts", kind="unreadable", message=c["reason"] or "")
+    failures = [dict(candidate_id=c["candidate_id"], stage="facts", kind="unreadable", message=_candidate_reason(c, stage))
                 for c in candidates if c["status"] != "ready"] + list(failures or [])
     if request["depth"] == "quick":
         expected = completed_pairs = 0
@@ -646,16 +669,17 @@ def _classify(exc: BaseException) -> tuple:
     if isinstance(exc, _Failure):
         return exc.kind, exc.message
     if isinstance(exc, SuiteError):
-        return exc.kind, exc.message
+        logger.warning("comparison run engine error (%s): %s", exc.kind, exc.message)
+        return exc.kind, PLAIN_ERRORS.get(exc.kind, PLAIN_ERRORS["failed"])
     if isinstance(exc, SuiteArgumentError):
         return "usage", str(exc)
     if isinstance(exc, SuiteUnavailable):
         return "unavailable", "VideoSuite is not available."
     if isinstance(exc, ContractError):
         logger.error("comparison run contract violation: %s", exc)
-        return "contract", "The comparison result failed its contract."
+        return "contract", PLAIN_ERRORS["contract"]
     logger.exception("comparison run failed")
-    return "internal", "internal error"
+    return "internal", PLAIN_ERRORS["internal"]
 
 
 # ── execution ───────────────────────────────────────────────────────────────────
@@ -818,9 +842,7 @@ def _magnet_failure(exc: Exception, uri: str, stage: str) -> tuple[str, str]:
         return 'cancelled', 'Torrent reading was cancelled.'
     if isinstance(exc, TimeoutError):
         if isinstance(exc, magnet.MagnetMetadataTimeout) or stage == 'metadata':
-            seconds = exc.seconds if isinstance(exc, magnet.MagnetMetadataTimeout) else magnet.METADATA_TIMEOUT_S
-            return 'timeout', (f'No peers answered within {seconds:g} seconds: the torrent may have no live seeds, '
-                               'or your firewall blocks the app. Try again or use another link.')
+            return 'timeout', 'No one is sharing this torrent right now. Try again later or use another link.'
         return 'timeout', 'Torrent reading timed out. Try again or use another link with live seeds.'
     if isinstance(exc, ValueError):
         return 'invalid_uri', 'This magnet link or its selected video entry is invalid. Check the link and choose the video again.'
@@ -831,8 +853,8 @@ def _magnet_failure(exc: Exception, uri: str, stage: str) -> tuple[str, str]:
     if isinstance(exc, magnet.NoFreePort):
         return 'busy', 'All torrent connections are busy. Wait for another magnet job to finish and try again.'
     if isinstance(exc, RuntimeError):
-        return 'torrent_runtime', 'The torrent engine failed while reading this link. Try again or check the backend log.'
-    return 'internal', 'An unexpected error stopped torrent reading. Check the backend log for details.'
+        return 'torrent_runtime', 'The torrent engine failed while reading this link. Try again later.'
+    return 'internal', 'The app could not read this link.'
 
 
 def _plan_magnets(run_id, job_id, client):
@@ -844,13 +866,14 @@ def _plan_magnets(run_id, job_id, client):
         basis = _device_basis(client, request)
         evaluated, settings_path = basis['evaluated'], basis['settings_path']
         settings_bytes = _read_settings(settings_path)
-    candidates = []
-    for i, link in enumerate(request['magnets']):
-        _check_cancel(job_id)
+    stop = threading.Event()
+    cancel = lambda: jobs.is_cancelled(job_id) or stop.is_set()
+    progress = _progress(job_id)
+
+    def read_link(link):
+        """Read one link; return an outcome tuple. Only the controller raises."""
         try:
-            doc = _torrent(link['uri'], True, _progress(job_id),
-                                                 lambda: jobs.is_cancelled(job_id),
-                                                 metadata_only=True, use_default_scorer=False)
+            doc = _torrent(link['uri'], True, progress, cancel, metadata_only=True, use_default_scorer=False)
             entries = [dict(index=f['index'], name=f['name'], size=f['size_bytes'])
                        for f in doc['files'] if f['verdict'] == 'good']
             index = link['file_index']
@@ -858,19 +881,47 @@ def _plan_magnets(run_id, job_id, client):
                 index = entries[0]['index']
             selected = next((e for e in entries if e['index'] == index), None)
             status = 'pending' if selected else 'selection_required' if index is None and entries else 'failed'
-            reason = None if selected else 'Choose one video entry for this link.' if entries and index is None else 'No selected playable entry.'
+            reason = None if selected else 'Choose one video entry for this link.' if entries and index is None else 'This link has no video file the app can read.'
+            return ('read', entries, index, status, selected, reason, None)
         except magnet.MagnetUnavailable as exc:
             _magnet_failure(exc, link['uri'], 'metadata')
-            raise _Failure('unavailable', str(exc)) from None
+            return ('unavailable', str(exc))
         except Exception as exc:
             kind, reason = _magnet_failure(exc, link['uri'], 'metadata')
             if kind == 'cancelled':
-                raise _Cancelled() from None
+                return ('cancelled',)
+            return ('read', [], link['file_index'], 'failed', None, reason, kind)
+
+    worker = proc_guard.inherit_owner(read_link)
+    links = request['magnets']
+    outcomes = [None] * len(links)
+    _check_cancel(job_id)
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+    try:
+        futures = {pool.submit(worker, link): i for i, link in enumerate(links)}
+        pending = set(futures)
+        while pending:
+            done, pending = concurrent.futures.wait(
+                pending, timeout=0.5, return_when=concurrent.futures.FIRST_COMPLETED)
+            for fut in done:
+                outcome = outcomes[futures[fut]] = fut.result()
+                if outcome[0] == 'unavailable':
+                    raise _Failure('unavailable', outcome[1]) from None
+                if outcome[0] == 'cancelled':
+                    raise _Cancelled()
             _check_cancel(job_id)
-            entries, index, status, selected = [], link['file_index'], 'failed', None
+    finally:
+        stop.set()
+        pool.shutdown(wait=False, cancel_futures=True)
+    candidates = []
+    for i, (link, (_, entries, index, status, selected, reason, kind)) in enumerate(zip(links, outcomes)):
         candidates.append(dict(candidate_id=f'c{i}', kind='magnet', path=None, uri=link['uri'],
                                file_index=index, status=status, record_id=None, reason=reason,
                                size=selected['size'] if selected else None, mtime_ns=None, entries=entries))
+    kinds = [o[6] for o in outcomes]
+    if kinds and all(k == 'timeout' for k in kinds):
+        for c in candidates:
+            c['reason'] = 'None of the links could be reached. Check your internet connection or firewall, then try again.'
     _check_cancel(job_id)
     run_dir = private['run_dir']
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -895,8 +946,16 @@ def _execute_magnets(run_id, job_id, client, state):
     suite_elapsed = 0.0
     rows, candidates = [], copy.deepcopy(snap['candidates'])
     store.update(run_id, stage='facts')
+    readable = sum(1 for c in candidates if c['status'] != 'failed')
+    position = 0
     for candidate in candidates:
         _check_cancel(job_id)
+        if candidate['status'] != 'failed':
+            # Count only the links that will be read, so a left-out link does not show as "1 of 3".
+            position += 1
+            step = f'Reading link {position} of {readable}'
+            jobs.update(job_id, current=step)
+            jobs.append_event(job_id, step)
         key = candidate['candidate_id']
         # Failed links remain visible even when other links yield useful facts.
         row = dict(key=key, path=str(private['run_dir'] / (key + '.mkv')),

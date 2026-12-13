@@ -68,8 +68,8 @@ describe("suite basics", () => {
   });
   it("keeps raw errors in closed details as text", () => {
     const { container } = render(<JobMessage label="Score" job={{ ...base, status: "error", errorKind: "no_files", error: "failed", errorDetail: "<b>x</b>" }} />);
-    expect(screen.getByText(errorKindSentence("no_files"))).toBeVisible(); expect(screen.getByText("failed")).toBeVisible();
-    expect(container.querySelector("details")?.open).toBe(false); expect(container.querySelector("pre")).toHaveTextContent("<b>x</b>"); expect(container.querySelector("b")).toBeNull();
+    expect(screen.getByText(errorKindSentence("no_files"))).toBeVisible();
+    expect(container.querySelector("details")?.open).toBe(false); expect(container.querySelector("pre")).toHaveTextContent("failed"); expect(container.querySelector("pre")).toHaveTextContent("<b>x</b>"); expect(container.querySelector("b")).toBeNull();
   });
   it.each(["idle", "done"] as const)("renders nothing for %s", status => {
     const { container } = render(<JobMessage label="Score" job={{ ...base, status }} />); expect(container).toBeEmptyDOMElement();

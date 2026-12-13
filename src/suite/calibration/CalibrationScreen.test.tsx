@@ -36,7 +36,7 @@ it("shows only the update message when the installed suite lacks the calibration
   const fetch = setup(unexpectedFetch, versionInfo());
   render(<CalibrationScreen />);
   expect(await screen.findByText(CALIBRATION_UPDATE_TEXT)).toBeVisible();
-  expect(CALIBRATION_UPDATE_TEXT).toContain("update VideoSuite to 0.5.0");
+  expect(CALIBRATION_UPDATE_TEXT).toContain("update the comparison engine");
   expect(screen.queryByRole("region", { name: "Prepare calibration kit" })).toBeNull();
   expect(fetch.mock.calls.some(c => String(c[0]).includes("/suite/calibration/"))).toBe(false);
 });
@@ -157,7 +157,7 @@ it("shows a newly built kit and starts its first session in the kit's output fol
   await screen.findByText(/Estimated total:/);
   fireEvent.click(screen.getByRole("button", { name: "Prepare kit" }));
   expect(await screen.findByRole("button", { name: "HDR banner T05" })).toBeDisabled();
-  expect(screen.getByText(/New kit NEW is ready/)).toBeVisible();
+  expect(screen.getByText(/A new calibration kit is ready/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "HDR banner T01" })).toBeNull();
   expect(screen.getByRole("button", { name: "Preview changes" })).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "TV software" }), { target: { value: "v9" } });
@@ -165,7 +165,7 @@ it("shows a newly built kit and starts its first session in the kit's output fol
   fireEvent.click(screen.getByRole("button", { name: "Confirm conditions" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "HDR banner T05" })).toBeEnabled());
   expect(bodyOf(fetch, "/suite/calibration/session")).toEqual({ out: built.out, tv_software: "v9", audio_output: "avr", usb_filesystem: "exfat" });
-  expect(screen.queryByText(/New kit NEW is ready/)).toBeNull();
+  expect(screen.queryByText(/A new calibration kit is ready/)).toBeNull();
   await waitFor(() => expect(localStorage.getItem(KIT_KEY)).toBe("NEW"));
 });
 
@@ -214,7 +214,7 @@ async function readyWithPreview() {
   render(<CalibrationScreen />);
   await waitFor(() => expect(button("HDR banner T01")).toBeEnabled());
   fireEvent.click(button("Preview changes"));
-  expect(await screen.findByText("Preview revision: r1")).toBeVisible();
+  expect(await screen.findByText("Preview revision: r1")).toBeInTheDocument();
   await waitFor(() => expect(button("Apply")).toBeEnabled());
 }
 function expectAllBlocked(undoBlocked = true) {
@@ -257,7 +257,7 @@ it("treats a failed settings check as unknown and keeps actions blocked", async 
   await readyWithPreview();
   state.fail = true;
   fireEvent.click(button("Check again"));
-  expect(await screen.findByText(/Owner settings could not be loaded/)).toBeVisible();
+  expect(await screen.findByText(/owner settings could not be loaded/)).toBeVisible();
   await waitFor(() => expect(button("Check settings again")).toBeEnabled());
   expect(screen.queryByText("Preview revision: r1")).toBeNull();
   expectAllBlocked(false);
@@ -295,11 +295,11 @@ it("remembers a built kit, restores it after a reload, and forgets it once its s
   fireEvent.click(button("Plan kit"));
   await screen.findByText(/Estimated total:/);
   fireEvent.click(button("Prepare kit"));
-  await screen.findByText(/New kit NEW is ready/);
+  await screen.findByText(/A new calibration kit is ready/);
   await waitFor(() => expect(JSON.parse(localStorage.getItem(PENDING_KEY) ?? "null")).toEqual({ id: "NEW", out: built.out }));
   first.unmount();
   render(<CalibrationScreen />);
-  expect(await screen.findByText(/New kit NEW is ready/)).toBeVisible();
+  expect(await screen.findByText(/A new calibration kit is ready/)).toBeVisible();
   expect(screen.queryByRole("button", { name: "HDR banner T01" })).toBeNull();
   for (const name of ["Preview changes", "What changed"]) expect(button(name)).toBeDisabled();
   expect(button("Undo this kit")).toBeEnabled();
@@ -312,7 +312,7 @@ it("remembers a built kit, restores it after a reload, and forgets it once its s
   fireEvent.click(button("Confirm conditions"));
   await waitFor(() => expect(button("HDR banner T05")).toBeEnabled());
   expect(bodyOf(fetch, "/suite/calibration/session")).toEqual({ out: built.out, tv_software: "v9", audio_output: "avr", usb_filesystem: "exfat" });
-  expect(screen.queryByText(/New kit NEW is ready/)).toBeNull();
+  expect(screen.queryByText(/A new calibration kit is ready/)).toBeNull();
   await waitFor(() => expect(localStorage.getItem(PENDING_KEY)).toBeNull());
   expect(localStorage.getItem(KIT_KEY)).toBe("NEW");
 });
@@ -322,7 +322,7 @@ it("forgets a remembered pending kit that the store already reports", async () =
   setup(url => url === API + "/suite/calibration/status" ? jsonResponse(200, statusDoc("K1")) : unexpectedFetch(url));
   render(<CalibrationScreen />);
   await waitFor(() => expect(button("HDR banner T01")).toBeEnabled());
-  expect(screen.queryByText(/New kit/)).toBeNull();
+  expect(screen.queryByText(/A new calibration kit/)).toBeNull();
   await waitFor(() => expect(localStorage.getItem(PENDING_KEY)).toBeNull());
 });
 
@@ -334,7 +334,7 @@ it.each([
   setup(url => url === API + "/suite/calibration/status" ? jsonResponse(200, statusDoc("K1")) : unexpectedFetch(url));
   render(<CalibrationScreen />);
   await waitFor(() => expect(button("HDR banner T01")).toBeEnabled());
-  expect(screen.queryByText(/New kit/)).toBeNull();
+  expect(screen.queryByText(/A new calibration kit/)).toBeNull();
 });
 
 // ── Plan 4B U9: Calibration sits beside Compare; its state survives navigation (mounted while hidden) ──
@@ -355,7 +355,7 @@ it("preserves Calibration state preview invalidation veto confirmation report an
   render(<Navigable />);
   await waitFor(() => expect(button("HDR banner T01")).toBeEnabled());
   fireEvent.click(button("Preview changes"));
-  expect(await screen.findByText("Preview revision: r1")).toBeVisible();
+  expect(await screen.findByText("Preview revision: r1")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("checkbox", { name: /I checked the veto for T01/ }));
   fireEvent.click(screen.getByRole("button", { name: /Confirm veto for T01/ }));
   expect(screen.getByText(/Veto confirmed for T01 .* on this preview\./)).toBeVisible();
@@ -366,7 +366,7 @@ it("preserves Calibration state preview invalidation veto confirmation report an
     expect(screen.queryByRole("button", { name: "Preview changes" })).toBeNull();     // hidden, still mounted
     fireEvent.click(button("Switch screens"));
   }
-  expect(screen.getByText("Preview revision: r1")).toBeVisible();
+  expect(screen.getByText("Preview revision: r1")).toBeInTheDocument();
   expect(screen.getByText(/Veto confirmed for T01 .* on this preview\./)).toBeVisible();
   expect(button("Apply")).toBeEnabled();
   expect(button("What changed")).toBeEnabled();

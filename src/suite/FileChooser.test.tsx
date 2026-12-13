@@ -19,7 +19,7 @@ describe("file chooser", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /Video files/ }), { target: { value: "D:\\a.txt" } });
     expect(screen.getByText("Line 1: not a supported video file (.mkv .mp4 .m4v .ts .m2ts .hevc .h265).")).toBeVisible();
     fireEvent.change(screen.getByRole("textbox", { name: /Video files/ }), { target: { value: Array.from({ length: 51 }, (_, i) => `D:\\${i}.mkv`).join("\n") } });
-    expect(screen.getByText("Too many files: 51. VideoSuite takes at most 50 at a time.")).toBeVisible();
+    expect(screen.getByText("Too many files: 51. The app takes at most 50 at a time.")).toBeVisible();
     fireEvent.change(screen.getByLabelText("Audio and subtitle language"), { target: { value: "english" } });
     expect(screen.getByText("Language must be a code such as eng or pt-BR.")).toBeVisible();
   });
@@ -34,7 +34,7 @@ describe("file chooser", () => {
   });
   it("shows no-filesystem and explicit settings hints", () => {
     const settings = suiteSettings(); const { rerender } = render(<Harness settings={settings} />);
-    expect(screen.getByText("Your settings file sets no USB file system; VideoSuite assumes none.")).toBeVisible();
+    expect(screen.getByText("Your settings file sets no USB file system; the app assumes none.")).toBeVisible();
     const changed = suiteSettings(); changed.devices.sony_bravia_8_ii.usb_filesystem = "exfat";
     rerender(<Harness settings={changed} />);
     expect(screen.getByText('From your settings: Sony BRAVIA 8 II 65" (K-65XR80M2 / K-65XR8M2), USB drive: exFAT')).toBeVisible();

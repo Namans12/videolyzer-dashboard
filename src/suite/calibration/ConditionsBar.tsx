@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { SuiteSettings } from "../types";
 import { AUDIO_NAMES, FS_NAMES } from "../verdict";
+import { audioWord, calibrationError, filesystemWord } from "./messages";
 import type { AudioOutput, UsbFilesystem } from "./types";
 import type { useCalibration } from "./useCalibration";
+import { Disclosure, ErrorBox } from "../../ui";
 
 type Calibration = Pick<ReturnType<typeof useCalibration>, "status" | "loading" | "mutationBusy" | "pendingAnswers" | "error" | "confirmSession">;
 interface Props {
@@ -47,29 +49,30 @@ function ConditionsForm({ calibration, audio, filesystem, usable, settings, onRe
     finally { inFlight.current = false; if (mounted.current) setStarting(false); }
   };
   return <section className="suite-section" aria-label="Calibration conditions">
-    <h3>Calibration conditions</h3>
-    <p>Audio output: {audio ? AUDIO_NAMES[audio] : "not set"} (from owner settings)</p>
-    <p>USB file system: {filesystem ? FS_NAMES[filesystem] : "not set"} (from owner settings)</p>
-    <p className="suite-muted">Change audio output or USB file system in your owner settings, then check settings again. Unknown conditions cannot become applied evidence.</p>
+    <h3 className="suite-heading">Calibration conditions</h3>
+    <p className="suite-text">Audio output: {audio ? AUDIO_NAMES[audio] : "not set"} (from owner settings)</p>
+    <p className="suite-text">USB file system: {filesystem ? FS_NAMES[filesystem] : "not set"} (from owner settings)</p>
+    <p className="suite-text suite-muted">Change audio output or USB file system in your owner settings, then check settings again. Unknown conditions cannot become applied evidence.</p>
     {(!audio || !filesystem || !settings?.loaded) && <>
-      <p>Open this settings file in a text editor: {settings?.path || "%LOCALAPPDATA%\\VideoComparator\\suite\\settings.json"}</p>
-      <p>If it does not exist, create the folders and the file. Use this example for TV speakers and exFAT. If the file already exists, add or update these choices in its Bravia device block and keep your other settings.</p>
-      <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{JSON.stringify({ schema: "videosuite-settings/1", devices: { sony_bravia_8_ii: { usb_filesystem: "exfat", audio_output: "tv_speakers" } } }, null, 2)}</pre>
-      <p>Allowed values for audio output: tv_speakers | soundbar | avr (TV speakers, soundbar, AV receiver); USB file system: exfat | fat32 | ntfs.</p>
-      <p>Choose the values for your setup, save the file, then press Check settings again.</p>
+      <p className="suite-text">Open your settings file in a text editor.</p>
+      <Disclosure summary="Details"><p className="suite-text">Settings file: {settings?.path || "%LOCALAPPDATA%\\VideoComparator\\suite\\settings.json"}</p></Disclosure>
+      <p className="suite-text">If it does not exist, create the folders and the file. Use this example for TV speakers and exFAT. If the file already exists, add or update these choices in its Bravia device block and keep your other settings.</p>
+      <pre className="calibration-pre">{JSON.stringify({ schema: "videosuite-settings/1", devices: { sony_bravia_8_ii: { usb_filesystem: "exfat", audio_output: "tv_speakers" } } }, null, 2)}</pre>
+      <p className="suite-text">Allowed values for audio output: tv_speakers | soundbar | avr (TV speakers, soundbar, AV receiver); USB file system: exfat | fat32 | ntfs.</p>
+      <p className="suite-text">Choose the values for your setup, save the file, then press Check settings again.</p>
     </>}
-    {!usable && <p>Load supported owner settings without errors before confirming conditions.</p>}
-    <label htmlFor={`${id}-software`}>TV software</label>
-    <input id={`${id}-software`} value={software} maxLength={100} aria-describedby={`${id}-count`} disabled={busy}
+    {!usable && <p className="suite-text">Load supported owner settings without errors before confirming conditions.</p>}
+    <label className="suite-label" htmlFor={`${id}-software`}>TV software</label>
+    <input className="ui-input suite-field" id={`${id}-software`} value={software} maxLength={100} aria-describedby={`${id}-count`} disabled={busy}
       onChange={e => { setSoftware(e.target.value.replace(/[\r\n\u0085\u2028\u2029]+/g, " ").slice(0, 100)); setConfirmed(false); }} />
-    <p id={`${id}-count`} className="suite-muted">{software.length} / 100 characters</p>
-    {session && <p>Confirmed session: {session.tv_software}; {session.audio_output ?? "unknown"}; {session.usb_filesystem ?? "unknown"}</p>}
-    {session && !same && <p>Changing conditions starts a new session. Existing answers keep their recorded conditions; answers from older TV software need a fresh answer before apply.</p>}
-    <label htmlFor={`${id}-confirm`}><input id={`${id}-confirm`} type="checkbox" checked={confirmed} disabled={busy || same}
+    <p id={`${id}-count`} className="suite-text suite-muted">{software.length} / 100 characters</p>
+    {session && <p className="suite-text">Confirmed session: {session.tv_software}; {audioWord(session.audio_output)}; {filesystemWord(session.usb_filesystem)}</p>}
+    {session && !same && <p className="suite-text">Changing conditions starts a new session. Existing answers keep their recorded conditions; answers from older TV software need a fresh answer before apply.</p>}
+    <label className="suite-label" htmlFor={`${id}-confirm`}><input className="suite-check" id={`${id}-confirm`} type="checkbox" checked={confirmed} disabled={busy || same}
       onChange={e => setConfirmed(e.target.checked)} />I confirm the TV software, audio output and USB file system shown above describe this playback session.</label>
-    <button type="button" disabled={!canSubmit} onClick={() => void submit()}>{session ? "Start new session" : "Confirm conditions"}</button>
-    {starting && <p role="status">Confirming conditions…</p>}
-    {ready && <p role="status">Conditions confirmed. You can answer the tests.</p>}
-    {calibration.error && <p role="alert">{calibration.error}</p>}
+    <button type="button" className="primary-button suite-btn" disabled={!canSubmit} onClick={() => void submit()}>{session ? "Start new session" : "Confirm conditions"}</button>
+    {starting && <p className="suite-text" role="status">Confirming conditions…</p>}
+    {ready && <p className="suite-text" role="status">Conditions confirmed. You can answer the tests.</p>}
+    {calibration.error && <ErrorBox {...calibrationError(calibration.error)} />}
   </section>;
 }

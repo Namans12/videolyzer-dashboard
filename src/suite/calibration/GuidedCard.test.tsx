@@ -134,7 +134,7 @@ it("caps a single-line note, deduplicates clicks, and restores saved answers wit
   view.rerender(<Harness />); expect(screen.getByRole("textbox", { name: "Optional note" })).toHaveValue(doc.answers[0].note);
   view.unmount(); render(<Harness />);
   expect(await screen.findByText("Saved outcome: HDR banner")).toBeVisible();
-  expect(screen.getByText(/Recorded conditions:.*v1.*tv_speakers.*exfat/)).toBeVisible();
+  expect(screen.getByText(/Recorded conditions:.*v1.*TV speakers.*exFAT/)).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Optional note" })).toHaveValue(doc.answers[0].note);
 });
 it("uses manual instruction, supports fixed outcomes, and keeps the saved answer on failure", async () => {
@@ -193,7 +193,7 @@ it("connects conditions readiness to the card and keeps earlier answers' conditi
   expect(screen.getByRole("button", { name: "SDR banner" })).toBeDisabled();
   fireEvent.click(screen.getByRole("checkbox")); fireEvent.click(screen.getByRole("button", { name: "Start new session" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "SDR banner" })).toBeEnabled());
-  expect(screen.getByText(/Recorded conditions:.*v1.*tv_speakers.*exfat/)).toBeVisible();
+  expect(screen.getByText(/Recorded conditions:.*v1.*TV speakers.*exFAT/)).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Optional note" })).toHaveValue("observed SDR");
   expect(callsTo(fetch, "/suite/calibration/session")).toHaveLength(2);
   expect(callsTo(fetch, "/suite/calibration/record")).toHaveLength(1);

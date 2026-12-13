@@ -3,9 +3,11 @@ import { EvidenceLegend } from "../EvidenceLegend";
 import { JobMessage } from "../JobMessage";
 import { VerdictBadge } from "../VerdictBadge";
 import { checkPaths } from "../paths";
-import { deviceName, KIT_NOT_ACTIVE_TEXT, playerName, RECOVERY_REQUIRED_TEXT, ruleSummary } from "./messages";
+import { noLongDashes } from "../verdict";
+import { actionWord, calibrationError, deviceName, KIT_NOT_ACTIVE_TEXT, playerName, RECOVERY_REQUIRED_TEXT, ruleSummary } from "./messages";
 import type { ApplyDocument, ReportSide } from "./types";
 import type { useCalibration } from "./useCalibration";
+import { Disclosure, ErrorBox, Notice } from "../../ui";
 
 type Calibration = Pick<ReturnType<typeof useCalibration>, "status" | "loading" | "mutationBusy" | "pendingAnswers" | "error" |
   "preview" | "applyResult" | "loadPreview" | "apply" | "undo" | "report" | "reportJob" | "reportDocument">;
@@ -63,61 +65,61 @@ function ApplyForm({ calibration, disabledReason }: { calibration: Calibration; 
     checked: value ? [...checked, changeId] : checked.filter(v => v !== changeId),
     confirmed: confirmed.filter(v => v !== changeId) });
   return <section className="suite-section" aria-label="Apply calibration">
-    <h3>Apply calibration</h3>
-    <p>Preview the recorded answers before changing owner settings. Unsure, informational and skipped answers do not become owner evidence.</p>
-    <p>A veto means silent or unsupported playback. Check and confirm each veto separately; unconfirmed vetoes are skipped.</p>
-    {disabledReason && <p>{disabledReason}</p>}
-    {recovery && <p>{RECOVERY_REQUIRED_TEXT}</p>}
-    <button type="button" disabled={blocked} onClick={() => void run("preview")}>Preview changes</button>
-    <button type="button" disabled={!canApply} onClick={() => void run("apply")}>Apply</button>
-    <button type="button" disabled={undoBlocked} onClick={() => void run("undo")}>Undo this kit</button>
-    {!preview && <p>Load a fresh preview to enable Apply.</p>}
-    {starting && <p role="status">Working…</p>}
-    {notice && <p role="status">{notice}</p>}
-    {calibration.error && <p role="alert">{calibration.error}</p>}
+    <h3 className="suite-heading">Apply calibration</h3>
+    <p className="suite-text">Preview the recorded answers before changing owner settings. Unsure, informational and skipped answers do not become owner evidence.</p>
+    <p className="suite-text">A veto means silent or unsupported playback. Check and confirm each veto separately; unconfirmed vetoes are skipped.</p>
+    {disabledReason && <Notice>{disabledReason}</Notice>}
+    {recovery && <Notice>{RECOVERY_REQUIRED_TEXT}</Notice>}
+    <button type="button" className="secondary-button suite-btn" disabled={blocked} onClick={() => void run("preview")}>Preview changes</button>
+    <button type="button" className="primary-button suite-btn" disabled={!canApply} onClick={() => void run("apply")}>Apply</button>
+    <button type="button" className="secondary-button suite-btn" disabled={undoBlocked} onClick={() => void run("undo")}>Undo this kit</button>
+    {!preview && <p className="suite-text">Load a fresh preview to enable Apply.</p>}
+    {starting && <p className="suite-text" role="status">Working…</p>}
+    {notice && <p className="suite-text" role="status">{notice}</p>}
+    {calibration.error && <ErrorBox {...calibrationError(calibration.error)} />}
     {preview && <>
-      <p>Preview revision: {preview.revision}</p>
+      <Disclosure summary="Details"><p className="suite-text">Preview revision: {preview.revision}</p></Disclosure>
       <ChangesTable document={preview} label="Apply preview" />
       {preview.changes.filter(c => c.veto).map(c => <div key={c.id}>
-        <label><input type="checkbox" checked={checked.includes(c.id)} disabled={blocked || preview.recovery_required}
+        <label className="suite-label"><input className="suite-check" type="checkbox" checked={checked.includes(c.id)} disabled={blocked || preview.recovery_required}
           onChange={e => toggle(c.id, e.target.checked)} />I checked the veto for {c.test} ({playerName(c.player)})</label>
-        <button type="button" disabled={blocked || preview.recovery_required || !checked.includes(c.id) || confirmed.includes(c.id)}
+        <button type="button" className="secondary-button suite-btn" disabled={blocked || preview.recovery_required || !checked.includes(c.id) || confirmed.includes(c.id)}
           onClick={() => setVetoes({ document: preview, checked, confirmed: [...confirmed, c.id] })}>Confirm veto for {c.test} ({playerName(c.player)})</button>
-        {confirmed.includes(c.id) && <p>Veto confirmed for {c.test} ({playerName(c.player)}) on this preview.</p>}
+        {confirmed.includes(c.id) && <p className="suite-text">Veto confirmed for {c.test} ({playerName(c.player)}) on this preview.</p>}
       </div>)}
     </>}
     {applyResult && <>
-      <p>{applyResult.recovery_required ? "The operation needs recovery." : applyResult.applied ? resultKind === "undo" ? "Kit changes removed." : "Changes applied." : "Operation result; review the entries below."}</p>
+      <p className="suite-text">{applyResult.recovery_required ? "The operation needs recovery." : applyResult.applied ? resultKind === "undo" ? "Kit changes removed." : "Changes applied." : "Operation result; review the entries below."}</p>
       <ChangesTable document={applyResult} label="Apply result" />
     </>}
-    <h4>What changed</h4>
-    <p>playback only, not a ranking</p>
-    <p className="suite-muted">Compare playback before and after this kit. Paste full local video paths, one per line, up to 50.</p>
-    <label htmlFor={`${id}-paths`}>Files for playback report</label>
-    <textarea id={`${id}-paths`} rows={5} spellCheck={false} value={paths} disabled={blocked || reportJob.status === "running"}
+    <h4 className="suite-heading">What changed</h4>
+    <p className="suite-text">playback only, not a ranking</p>
+    <p className="suite-text suite-muted">Compare playback before and after this kit. Paste full local video paths, one per line, up to 50.</p>
+    <label className="suite-label" htmlFor={`${id}-paths`}>Files for playback report</label>
+    <textarea className="ui-input suite-field suite-textarea" id={`${id}-paths`} rows={5} spellCheck={false} value={paths} disabled={blocked || reportJob.status === "running"}
       onChange={e => { setPaths(e.target.value); setProblems([]); }} />
     {problems.length > 0 && <ul className="suite-problems">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
-    <button type="button" disabled={blocked || reportJob.status === "running"} onClick={() => void run("report")}>What changed</button>
+    <button type="button" className="secondary-button suite-btn" disabled={blocked || reportJob.status === "running"} onClick={() => void run("report")}>What changed</button>
     <JobMessage label="Playback report" job={reportJob} />
-    {reportJob.status === "running" && <button type="button" disabled={reportJob.cancelRequested} onClick={() => void reportJob.cancel()}>Cancel report</button>}
-    {reportDocument?.recovery_required && <p>{RECOVERY_REQUIRED_TEXT}</p>}
-    {reportDocument && !reportDocument.kit_active && <p>This kit is no longer active. {KIT_NOT_ACTIVE_TEXT}</p>}
+    {reportJob.status === "running" && <button type="button" className="secondary-button suite-btn" disabled={reportJob.cancelRequested} onClick={() => void reportJob.cancel()}>Cancel report</button>}
+    {reportDocument?.recovery_required && <Notice>{RECOVERY_REQUIRED_TEXT}</Notice>}
+    {reportDocument && !reportDocument.kit_active && <p className="suite-text">This kit is no longer active. {KIT_NOT_ACTIVE_TEXT}</p>}
     {reportDocument && reportDocument.kit_active && !reportDocument.recovery_required && <>
       {reportDocument.files.map((file, index) => <article className="suite-record" key={index}>
-        <h5>{file.path} — {playerName(file.player.split("/").at(-1)!, file.player.split("/")[0])}</h5>
-        <p>{file.changed ? "Playback changed" : "Playback unchanged"}</p>
-        <table className="suite-table" aria-label={`Playback before and after: ${file.path} (${playerName(file.player.split("/").at(-1)!, file.player.split("/")[0])})`}>
+        <h5 className="suite-heading">{file.path}: {playerName(file.player.split("/").at(-1)!, file.player.split("/")[0])}</h5>
+        <p className="suite-text">{file.changed ? "Playback changed" : "Playback unchanged"}</p>
+        <div className="ui-table-wrap"><table className="ui-table" aria-label={`Playback before and after: ${file.path} (${playerName(file.player.split("/").at(-1)!, file.player.split("/")[0])})`}>
           <thead><tr><th scope="col">Before</th><th scope="col">After</th></tr></thead>
           <tbody><tr><td><PlaybackSide side={file.before} /></td><td><PlaybackSide side={file.after} /></td></tr></tbody>
-        </table>
+        </table></div>
       </article>)}
-      {reportDocument.files.length === 0 && <p>No playback files in this report.</p>}
+      {reportDocument.files.length === 0 && <p className="suite-text">No playback files in this report.</p>}
       {reportDocument.best_player_changes.map((file, index) => <div className="suite-best-player" key={index}>
-        <p>{file.path} ({deviceName(file.device)})</p>
-        <p>Best player before: {file.before.label} ({playerName(file.before.player, file.device)}) — {file.before.reason}{" "}
+        <p className="suite-text">{file.path} ({deviceName(file.device)})</p>
+        <p className="suite-text">Best player before: {file.before.label} ({playerName(file.before.player, file.device)}): {file.before.reason}{" "}
           <VerdictBadge verdict={file.before.verdict}
             evidence={reportDocument.files.find(row => row.path === file.path && row.player === `${file.device}/${file.before.player}`)?.before.evidence} /></p>
-        <p>Best player after: {file.after.label} ({playerName(file.after.player, file.device)}) — {file.after.reason}{" "}
+        <p className="suite-text">Best player after: {file.after.label} ({playerName(file.after.player, file.device)}): {file.after.reason}{" "}
           <VerdictBadge verdict={file.after.verdict}
             evidence={reportDocument.files.find(row => row.path === file.path && row.player === `${file.device}/${file.after.player}`)?.after.evidence} /></p>
       </div>)}
@@ -127,29 +129,29 @@ function ApplyForm({ calibration, disabledReason }: { calibration: Calibration; 
 }
 
 function PlaybackSide({ side }: { side: ReportSide }) {
-  return <><VerdictBadge verdict={side.verdict} evidence={side.evidence} /><p>Playback score: {side.score}</p>
-    <p>Audio: {side.effective_audio ?? "unknown"}</p><p>HDR: {side.effective_hdr ?? "unknown"}</p></>;
+  return <><VerdictBadge verdict={side.verdict} evidence={side.evidence} /><p className="suite-text">Playback score: {side.score}</p>
+    <p className="suite-text">Audio: {side.effective_audio ?? "unknown"}</p><p className="suite-text">HDR: {side.effective_hdr ?? "unknown"}</p></>;
 }
 
 function ChangesTable({ document, label }: { document: ApplyDocument; label: string }) {
   // The companion skipped array repeats skips already represented by change rows.
   const skipped = document.skipped.filter(s => !document.changes.some(c => c.test === s.test && c.player === s.player));
   return <>
-    <table className="suite-table" aria-label={label}>
-      <thead><tr><th scope="col">Test / player / rule</th><th scope="col">Action</th><th scope="col">Reason</th><th scope="col">Previous</th><th scope="col">Recorded value</th></tr></thead>
+    <div className="ui-table-wrap"><table className="ui-table" aria-label={label}>
+      <thead><tr><th scope="col">Test / player</th><th scope="col">Action</th><th scope="col">Reason</th><th scope="col">Previous</th><th scope="col">Recorded value</th></tr></thead>
       <tbody>{document.changes.map((c, i) => <Fragment key={i}>
         <tr>
-          <td>{c.test} / {playerName(c.player)} / {c.rule ?? "no rule"}</td><td>{c.action}</td><td>{c.reason}</td>
+          <td>{c.test} / {playerName(c.player)}</td><td>{actionWord(c.action)}</td><td>{noLongDashes(c.reason)}</td>
           <td>{ruleSummary(c.rule, c.previous)}</td><td>{ruleSummary(c.rule, c.value)}</td>
         </tr>
         <tr><td colSpan={5}><details><summary>Full rule details for {c.test} ({playerName(c.player)})</summary>
-          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{`Previous:\n${JSON.stringify(c.previous, null, 2)}\nRecorded value:\n${JSON.stringify(c.value, null, 2)}`}</pre>
+          <pre className="calibration-pre">{`Rule: ${c.rule ?? "no rule"}\nAction: ${c.action}\nPrevious:\n${JSON.stringify(c.previous, null, 2)}\nRecorded value:\n${JSON.stringify(c.value, null, 2)}`}</pre>
         </details></td></tr>
       </Fragment>)}</tbody>
-    </table>
-    {document.changes.length === 0 && <p>No settings changes listed.</p>}
-    {skipped.length > 0 && <ul>{skipped.map((s, i) => <li key={i}>{s.test} ({playerName(s.player)}): skip — {s.reason}</li>)}</ul>}
-    {document.conflicts.map((c, i) => <p key={i}>Conflicting answers: {c.tests.join(", ")} ({playerName(c.player)}, {c.rule}) contradict each other. Neither applies; record one as skipped to resolve this.</p>)}
-    {document.changes.some(c => c.action === "skip") || skipped.length > 0 ? <p className="suite-muted">Skipped answers do not change settings. A hand-written entry is kept. A duplicate answer is counted once; it adds no second change. Each row explains its reason.</p> : null}
+    </table></div>
+    {document.changes.length === 0 && <p className="suite-text">No settings changes listed.</p>}
+    {skipped.length > 0 && <ul>{skipped.map((s, i) => <li key={i}>{s.test} ({playerName(s.player)}): skip: {noLongDashes(s.reason)}</li>)}</ul>}
+    {document.conflicts.map((c, i) => <p className="suite-text" key={i}>Conflicting answers: {c.tests.join(", ")} ({playerName(c.player)}) contradict each other. Neither applies; record one as skipped to resolve this.</p>)}
+    {document.changes.some(c => c.action === "skip") || skipped.length > 0 ? <p className="suite-text suite-muted">Skipped answers do not change settings. A hand-written entry is kept. A duplicate answer is counted once; it adds no second change. Each row explains its reason.</p> : null}
   </>;
 }

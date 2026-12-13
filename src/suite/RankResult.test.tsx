@@ -75,4 +75,17 @@ describe("rank result", () => {
     expect(screen.getByText(doc.quality[0].label)).toBeVisible(); expect(container.querySelector("img")).toBeNull();
     for (const key of Object.keys(doc.devices)) expect(screen.getByRole("region", { name: key })).toBeVisible();
   });
+  it("keeps the Advanced look by default, and gives the unified result kit tables with the file first", () => {
+    const doc = rankDoc(); doc.same_picture_groups = [["A", "B"]];
+    const classic = render(<RankResult doc={doc} devices={devicesDoc()} />);
+    expect(classic.container.querySelectorAll("h3.suite-heading, h4.suite-heading").length).toBe(1 + 7);
+    expect(classic.container.querySelectorAll("table.suite-table").length).toBe(1 + 7);
+    expect(classic.container.querySelector("th")).toHaveTextContent("#");
+    expect(screen.getByText("Same picture: A = B")).toBeVisible();
+    classic.unmount();
+    const unified = render(<RankResult doc={doc} devices={devicesDoc()} unified showNotices={false} />);
+    expect(unified.container.querySelectorAll("table.ui-table").length).toBe(1 + 7);
+    expect(unified.container.querySelector("th")).toHaveTextContent("File");
+    expect(screen.queryByText("Same picture: A = B")).toBeNull();
+  });
 });

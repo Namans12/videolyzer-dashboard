@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { InputPanel } from "./InputPanel";
 import { checkCandidates, defaultForm, ONE_TITLE_TEXT, TRANSFER_NOTICE } from "./types";
@@ -41,6 +41,14 @@ describe("InputPanel", () => {
     expect(screen.getByRole("textbox", { name: /Video files on this computer/ })).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("shows a pasted quoted path without the quotes", () => {
+    installFetch(unexpectedFetch);
+    render(<Harness />);
+    fireEvent.change(screen.getByRole("textbox", { name: /Video files on this computer/ }), { target: { value: '"D:\\Movies\\Film.mkv"' } });
+    expect(screen.getByText("Film.mkv")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove Film.mkv" })).toBeInTheDocument();
+  });
+
   it("refuses a magnet link whose info-hash is not usable, inline", () => {
     const good = `magnet:?xt=urn:btih:${"0123456789abcdef".repeat(2)}01234567&dn=Film`;
     const base32 = `magnet:?dn=Film&xt=urn:btih:${"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"}`;
@@ -50,26 +58,26 @@ describe("InputPanel", () => {
     ];
     for (const link of bad) {
       expect(checkCandidates("magnets", lines(good, link)).problems, link).toEqual([
-        "Line 2 is not a usable magnet link: the part after urn:btih: must be the 40-character torrent hash (0-9 and A-F) "
-          + "or its 32-character form (A-Z and 2-7). Copy the whole link again.",
+        "Line 2 is not a usable magnet link. It looks cut off or damaged. Copy the whole link again.",
       ]);
     }
     installFetch(unexpectedFetch);
     render(<Harness kind="magnets" />);
-    fireEvent.change(screen.getByRole("textbox", { name: /Magnet links/ }), { target: { value: lines(good, bad[0]) } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Magnet links/ }), { target: { value: `${good} ${bad[0]}` } });
     expect(screen.getByRole("list", { name: "Problems with the list" })).toHaveTextContent("Line 2 is not a usable magnet link");
-    expect(screen.getByRole("textbox", { name: /Magnet links/ })).toHaveAttribute("aria-invalid", "true");
   });
 
   it("shows one-title and limited-transfer warnings without grouping", () => {
     installFetch(unexpectedFetch);
     render(<Harness />);
     expect(screen.getByText(ONE_TITLE_TEXT)).toBeInTheDocument();
-    expect(ONE_TITLE_TEXT).toBe("Add versions of one movie/title only. If you mixed titles or episodes, remove them and start a separate run for each title.");
+    expect(ONE_TITLE_TEXT).toBe("Add versions of one movie only.");
     expect(screen.queryByText(TRANSFER_NOTICE)).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Magnet links" }));
     expect(screen.getByText(ONE_TITLE_TEXT)).toBeInTheDocument();
-    expect(screen.getByText(TRANSFER_NOTICE)).toBeInTheDocument();
+    expect(screen.getByText("Reading magnets downloads a small part of each movie.")).toBeInTheDocument();
+    const why = screen.getByText(TRANSFER_NOTICE);                          // the full text sits in a closed "Why?" disclosure
+    expect(why.closest("details")).not.toHaveAttribute("open");
     // mixed episodes stay exactly as typed: no grouping, splitting, detection or sorting
     const mixed = lines("magnet:?xt=urn:btih:" + "1".repeat(40) + "&dn=Show.S01E01", "magnet:?xt=urn:btih:" + "2".repeat(40) + "&dn=Show.S01E02");
     expect(checkCandidates("magnets", mixed)).toEqual({ items: mixed.split("\n"), problems: [] });
@@ -89,6 +97,47 @@ describe("InputPanel", () => {
     fireEvent.click(files);
     expect(files).toBeChecked();
     expect(last).toMatchObject({ inputKind: "files", depth: "full", fileChoices: {} });
-    expect(screen.getByRole("button", { name: "Choose files…" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Choose files" })).toBeEnabled();
+  });
+
+  it("shows chosen files as pills with their names and removes one with its X", () => {
+    installFetch(unexpectedFetch);
+    let last: CompareForm | null = null;
+    render(<Harness onForm={(f) => { last = f; }} />);
+    fireEvent.change(screen.getByLabelText(/Video files on this computer/), {
+      target: { value: lines("D:\\Movies\\A.mkv", "D:\\Movies\\B.mkv") } });
+    const list = screen.getByRole("list", { name: "Chosen files" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A.mkv×", "B.mkv×"]);
+    expect(within(list).getAllByRole("listitem")[0]).toHaveAttribute("title", "D:\\Movies\\A.mkv");
+    expect(screen.getByText("2 added")).toBeInTheDocument();
+    const paste = screen.getByText("Paste paths");
+    expect(paste.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByRole("button", { name: "Remove A.mkv" }));
+    expect(last).toMatchObject({ pathsText: "D:\\Movies\\B.mkv" });
+  });
+
+  it("keeps magnets as newline text and shows each as a titled pill, at most 8", () => {
+    installFetch(unexpectedFetch);
+    let last: CompareForm | null = null;
+    render(<Harness kind="magnets" onForm={(f) => { last = f; }} />);
+    const a = `magnet:?xt=urn:btih:${"1".repeat(40)}&dn=Film.One.2160p`;
+    const b = `magnet:?xt=urn:btih:${"2".repeat(40)}`;
+    fireEvent.change(screen.getByRole("textbox", { name: /Magnet links/ }), { target: { value: `${a} ${b}` } });
+    expect(last).toMatchObject({ magnetsText: `${a}\n${b}` });
+    expect(screen.getByText("Film One 2160p")).toBeInTheDocument();
+    expect(screen.getByText("Magnet 2 (22222222)")).toBeInTheDocument();
+    expect(screen.getByText("2 added")).toBeInTheDocument();
+    expect(screen.queryByText(a)).toBeNull();                       // never the whole link on screen
+  });
+
+  it("says how many pasted links did not fit instead of dropping them silently", () => {
+    installFetch(unexpectedFetch);
+    render(<Harness kind="magnets" />);
+    const many = Array.from({ length: 11 }, (_, i) => `magnet:?xt=urn:btih:${String(i).padStart(2, "0").repeat(20)}&dn=Film.${i}`).join(" ");
+    fireEvent.change(screen.getByRole("textbox", { name: /Magnet links/ }), { target: { value: many } });
+    expect(screen.getByText("8 added")).toBeInTheDocument();
+    expect(screen.getByText("Only 8 links can be compared. 3 extra were left out.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.queryByText(/extra were left out/)).toBeNull();
   });
 });

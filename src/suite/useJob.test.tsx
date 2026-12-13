@@ -56,7 +56,7 @@ describe("useJob", () => {
     const { result } = renderHook(() => useJob("j1"));
     await tick(10000);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(result.current).toMatchObject({ status: "error", errorKind: "contract", error: "The Dashboard returned an unusable job response." });
+    expect(result.current).toMatchObject({ status: "error", errorKind: "contract", error: "The app returned an answer it cannot use." });
   });
   it("retries response body transport failures", async () => {
     const response = { ...running(), text: () => Promise.reject(new TypeError("terminated")) } as Response;
@@ -97,7 +97,7 @@ describe("useJob", () => {
   it.each([
     [404, {}, "gone", null, null],
     [403, { detail: "origin not allowed" }, "error", null, "Access refused: origin not allowed"],
-    [200, "<html>", "error", "contract", "The Dashboard returned an unusable job response."],
+    [200, "<html>", "error", "contract", "The app returned an answer it cannot use."],
   ])("stops on HTTP %s", async (code, body, status, errorKind, error) => {
     const fetch = sequence(jsonResponse(code as number, body));
     const { result } = renderHook(() => useJob("j1"));

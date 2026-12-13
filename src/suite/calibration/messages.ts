@@ -1,9 +1,10 @@
+import { friendlyApiSentence } from "../messages";
 import type { VersionState } from "../messages";
-import { evidenceWord, SHOWN_AS } from "../verdict";
+import { AUDIO_NAMES, evidenceWord, FS_NAMES, SHOWN_AS } from "../verdict";
 import type { Prediction } from "./types";
 
-export const CALIBRATION_UPDATE_TEXT = "Please update VideoSuite to 0.5.0 to use calibration.";
-export const CALIBRATION_CONTRACT_TEXT = "VideoSuite returned a calibration document the Dashboard cannot use.";
+export const CALIBRATION_UPDATE_TEXT = "Please update the comparison engine to use calibration.";
+export const CALIBRATION_CONTRACT_TEXT = "The comparison engine returned a calibration document the app cannot use.";
 export const PREVIEW_AGAIN_TEXT = "The answers or settings changed. Preview again before applying.";
 export const SETTINGS_CHANGED_TEXT = "The settings file changed while applying. Preview and apply again.";
 export const RECOVERY_REQUIRED_TEXT = "An earlier apply or undo needs recovery. Review the recovery message before continuing.";
@@ -55,3 +56,26 @@ export function matchText(match: string): string {
     default: return "No prediction to compare.";
   }
 }
+
+const OWN_SENTENCES = new Set([CALIBRATION_UPDATE_TEXT, CALIBRATION_CONTRACT_TEXT, PREVIEW_AGAIN_TEXT, SETTINGS_CHANGED_TEXT,
+  RECOVERY_REQUIRED_TEXT, SESSION_REQUIRED_TEXT, ANSWER_NOT_IN_KIT_TEXT]);
+/** An error sentence from the calibration hook as friendly text; backend wording and HTTP codes go to Details. */
+export function calibrationError(sentence: string): { message: string; details: string | null } {
+  if (OWN_SENTENCES.has(sentence)) return { message: sentence, details: null };
+  const friendly = friendlyApiSentence(sentence);
+  return /^Not found(?::|\.)/.test(sentence)
+    ? { ...friendly, message: "One of the files could not be found. Please connect the drive that holds these files, then try again." }
+    : friendly;
+}
+
+export function audioWord(value: string | null | undefined): string {
+  return value ? (Object.hasOwn(AUDIO_NAMES, value) ? AUDIO_NAMES[value] : value) : "unknown";
+}
+export function filesystemWord(value: string | null | undefined): string {
+  return value ? (Object.hasOwn(FS_NAMES, value) ? FS_NAMES[value] : value) : "unknown";
+}
+
+const ACTION_WORDS: Record<string, string> = {
+  confirm: "Confirms the rule", change: "Changes the rule", veto: "Blocks playback", skip: "Skipped", undo: "Undoes the change", left: "Left as it is",
+};
+export function actionWord(action: string): string { return Object.hasOwn(ACTION_WORDS, action) ? ACTION_WORDS[action] : action; }

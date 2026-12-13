@@ -42,6 +42,7 @@ describe("legacy polling terminal outcomes", () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     // The legacy Analyze screen now lives under Advanced; the old stored tab value opens it there.
     localStorage.setItem("active_tab", "analyze");
+    sessionStorage.setItem("welcome_seen", "1");
   });
 
   it("opens the legacy Analyze tools under Advanced for an owner who used them last", () => {

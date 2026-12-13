@@ -30,7 +30,7 @@ describe("path validation", () => {
   it("checks count and length limits", () => {
     const files = (n: number) => Array.from({ length: n }, (_, i) => `D:\\m\\f${i}.mkv`).join("\n");
     expect(checkPaths(files(50)).problems).toEqual([]);
-    expect(checkPaths(files(51)).problems).toEqual(["Too many files: 51. VideoSuite takes at most 50 at a time."]);
+    expect(checkPaths(files(51)).problems).toEqual(["Too many files: 51. The app takes at most 50 at a time."]);
     expect(checkPaths("D:\\" + "a".repeat(4097) + ".mkv").problems).toEqual(["Line 1: the path is longer than 4096 characters."]);
   });
   it.each([0, 31, 127, 133, 8232, 8233])("rejects control %s", cp => {

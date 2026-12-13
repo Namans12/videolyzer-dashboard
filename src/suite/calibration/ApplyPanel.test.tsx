@@ -78,11 +78,11 @@ it("summarizes rule arrays with evidence and HDR quality, retaining raw rules in
   const table = screen.getByRole("table", { name: "Apply preview" });
   for (const text of ["silent (official)", "decode (owner)", "Dolby Vision picture, quality 92 (inferred)", "Dolby Vision picture, quality 92 (owner)"])
     expect(within(table).getByText(text)).toBeVisible();
-  expect(table).toHaveTextContent("T01 / Kodi /"); expect(table).toHaveTextContent("T02 / Just Player /");
-  expect(table).toHaveTextContent("T03 / constructor /");
-  const details = container.querySelectorAll("details"); expect(details).toHaveLength(3);
+  expect(table).toHaveTextContent("T01 / Kodi"); expect(table).toHaveTextContent("T02 / Just Player");
+  expect(table).toHaveTextContent("T03 / constructor");
+  const details = container.querySelectorAll("details"); expect(details).toHaveLength(4);
   for (const detail of details) expect(detail).not.toHaveAttribute("open");
-  expect(details[0].querySelector("pre")?.textContent).toContain(JSON.stringify(doc.changes[0].previous, null, 2));
+  expect(details[1].querySelector("pre")?.textContent).toContain(JSON.stringify(doc.changes[0].previous, null, 2));
   expect(container.querySelector("img")).toBeNull();
 });
 
@@ -96,7 +96,7 @@ it("shows every action and reason once, explains conflicts/manual entries/duplic
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   await loadPreview();
   const table = screen.getByRole("table", { name: "Apply preview" });
-  for (const action of ["confirm", "change", "veto", "skip"]) expect(within(table).getAllByText(action).length).toBeGreaterThan(0);
+  for (const action of ["Confirms the rule", "Changes the rule", "Blocks playback", "Skipped"]) expect(within(table).getAllByText(action).length).toBeGreaterThan(0);
   expect(within(table).getAllByText("manual entry present")).toHaveLength(1);
   expect(screen.getByText(/hand-written.*kept/i)).toBeVisible();
   expect(screen.getByText(/contradict.*skipped/i)).toHaveTextContent("T06, T07");
@@ -175,7 +175,7 @@ it("runs What changed with unchanged paths, renders old/new evidence, audio, HDR
   fireEvent.click(screen.getByRole("button", { name: "What changed" }));
   const playback = await screen.findByRole("table", { name: /Playback before and after:/ });
   expect(playback).toHaveAccessibleName(`Playback before and after: ${doc.files[0].path} (Built-in USB player)`);
-  expect(screen.getByRole("heading", { level: 5 })).toHaveTextContent(`${doc.files[0].path} — Built-in USB player`);
+  expect(screen.getByRole("heading", { level: 5 })).toHaveTextContent(`${doc.files[0].path}: Built-in USB player`);
   expect(within(playback).getByText("evidence: owner")).toBeVisible();
   expect(within(playback).getByText("evidence: inferred")).toBeVisible();
   expect(screen.getByText("playback only, not a ranking")).toBeVisible();
@@ -204,7 +204,7 @@ it.each([
   await waitFor(() => expect(screen.getByRole("button", { name: "What changed" })).toBeEnabled());
   fireEvent.change(screen.getByLabelText(/Files for playback report/), { target: { value: doc.files[0].path } });
   fireEvent.click(screen.getByRole("button", { name: "What changed" }));
-  expect(await screen.findByRole("heading", { level: 5 })).toHaveTextContent(`${doc.files[0].path} — ${playerLabel}`);
+  expect(await screen.findByRole("heading", { level: 5 })).toHaveTextContent(`${doc.files[0].path}: ${playerLabel}`);
   expect(screen.getByRole("table", { name: `Playback before and after: ${doc.files[0].path} (${playerLabel})` })).toBeVisible();
   expect(screen.getByText(`${doc.files[0].path} (${deviceLabel})`)).toBeVisible();
   expect(screen.getByText(/Best player before:/)).toHaveTextContent(`(${playerLabel})`);
@@ -330,4 +330,18 @@ it("leaves Apply disabled and shows the error if automatic preview refresh fails
   expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable/i);
   expect(screen.getByRole("button", { name: "Apply" })).toBeDisabled();
   expect(screen.queryByRole("table", { name: "Apply preview" })).not.toBeInTheDocument();
+});
+
+it("keeps the preview revision and the rule word inside closed Details, and drops long dashes from engine reasons", async () => {
+  const doc = preview();
+  doc.changes = [change("T01", "change", "Recorded answer \u2014 changed")];
+  doc.skipped = [{ test: "T09", player: "builtin_usb", reason: "wrong conditions \u2014 change the settings" }];
+  doc.conflicts = [];
+  installFetch(url => url === API + base + "/status" ? jsonResponse(200, statusDoc())
+    : url === API + base + "/apply" ? jsonResponse(200, doc) : unexpectedFetch(url));
+  render(<Harness />); await loadPreview();
+  expect(screen.getByText("Preview revision: rev1").closest("details")).not.toHaveAttribute("open");
+  expect(screen.getByText("Recorded answer, changed")).toBeVisible();
+  expect(screen.getByText(/wrong conditions, change the settings/)).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/[\u2013\u2014]/);
 });

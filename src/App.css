@@ -51,6 +51,7 @@
   --severity-error: #ff6b6b;
   --severity-warn:  #ffb84d;
   --severity-info:  var(--muted-text);
+  --ok:             #30d158;
   min-height: 100vh;
   background: var(--page-bg);
   color: var(--page-text);
@@ -101,6 +102,7 @@ html[data-theme="light"] .app-shell,
   --severity-error: #c81e1e;
   --severity-warn:  #a86200;
   --severity-info:  var(--muted-text);
+  --ok:             #1d8a3e;
 }
 
 /* ── Nav ────────────────────────────────────────────────────────────────────── */
@@ -302,94 +304,6 @@ html[data-theme="light"] .drop-zone,
 /* (The old `.magnet-list-textarea` class was retired when the multi-magnet
    input switched to a chip list — see `.magnet-chip-*` below.) */
 
-/* ── Multi-magnet chip list ─────────────────────────────────────────────────
-   Replaces the old textarea. Each pasted URI collapses to a "Magnet N" pill
-   so the input stays tidy and the count is glanceable. */
-.magnet-chip-container {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  min-height: 64px;
-  background: var(--textarea-bg);
-  border: 1px solid var(--textarea-border);
-  border-radius: 10px;
-  transition: border-color .15s ease;
-}
-.magnet-chip-container:focus-within { border-color: var(--accent-bright); }
-
-.magnet-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.magnet-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 4px 4px 8px;
-  border-radius: 999px;
-  background: rgba(41,151,255,0.16);
-  border: 1px solid rgba(41,151,255,0.32);
-  font-size: 12px;
-  line-height: 1;
-  color: var(--page-text);
-}
-.theme-light .magnet-chip,
-html[data-theme="light"] .magnet-chip,
-.app-shell[data-theme="light"] .magnet-chip {
-  background: rgba(34,102,227,0.10);
-  border-color: rgba(34,102,227,0.30);
-}
-.magnet-chip-label { font-weight: 500; }
-.magnet-chip-remove {
-  width: 18px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  color: var(--muted-text);
-  border-radius: 50%;
-  cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  padding: 0;
-  transition: background-color .15s, color .15s;
-}
-.magnet-chip-remove:hover {
-  background: rgba(255,69,58,0.15);
-  color: #ff453a;
-}
-.magnet-chip-clear {
-  margin-left: 4px;
-  padding: 4px 10px;
-  border: none;
-  background: transparent;
-  color: var(--soft-text);
-  border-radius: 999px;
-  font-size: 11px;
-  cursor: pointer;
-  transition: background-color .15s, color .15s;
-}
-.magnet-chip-clear:hover { color: var(--accent-bright); background: rgba(41,151,255,0.10); }
-
-.magnet-chip-input {
-  flex: 1;
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: var(--textarea-text);
-  font-family: 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 12px;
-  padding: 4px 6px;
-  min-height: 28px;
-  outline: none;
-}
-.magnet-chip-input::placeholder { color: var(--textarea-placeholder); }
-.magnet-chip-input:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* Per-magnet status list shown below the Compare button while a job runs. */
 .compare-status-list {
@@ -405,45 +319,7 @@ html[data-theme="light"] .magnet-chip,
 .compare-status-err   { color: #ff453a; }
 .compare-status-busy  { color: var(--accent-bright); }
 
-/* ── Buttons ─────────────────────────────────────────────────────────────────── */
-.secondary-button, .primary-button {
-  border: none;
-  border-radius: 980px;
-  font-family: inherit;
-  cursor: pointer;
-}
-.secondary-button {
-  background: transparent;
-  color: var(--accent-bright);
-  border: 1px solid var(--accent-bright);
-  font-size: 15px;
-  font-weight: 400;
-  padding: 9px 18px;
-}
-.secondary-button:hover    { background: rgba(41,151,255,.1); }
-.primary-button {
-  background: var(--accent);
-  color: #fff;
-  font-size: 17px;
-  font-weight: 400;
-  padding: 12px 32px;
-}
-.primary-button:hover      { background: #1981eb; }
-.secondary-button:disabled,
-.primary-button:disabled   { opacity: .6; cursor: not-allowed; }
 .analyze-row { display: flex; justify-content: center; margin-top: 24px; }
-
-/* ── Error ───────────────────────────────────────────────────────────────────── */
-.error-box {
-  margin-top: -8px;
-  border: 1px solid rgba(255,59,48,.35);
-  border-radius: 12px;
-  background: rgba(127,29,29,.2);
-  color: #fecaca;
-  padding: 12px 14px;
-  position: relative;
-  z-index: 10;
-}
 
 /* ── Dashboard ───────────────────────────────────────────────────────────────── */
 .dashboard-section {
@@ -1045,6 +921,7 @@ html[data-theme="light"] .tool-card,
 .app-subtabs { padding-top: 4px; }
 .app-subtabs .app-tab { font-size: .92em; padding: 6px 14px; }
 .app-advanced-note, .app-tab-loading { max-width: 1100px; margin: 12px auto 0; padding: 0 24px; color: var(--muted-text); box-sizing: border-box; }
+.app-advanced-note { margin-bottom: 18px; line-height: 1.5; }
 @media (max-width: 600px) {
   .app-tabs { padding: 10px 16px 0; }
   .app-advanced-note, .app-tab-loading { padding: 0 16px; }

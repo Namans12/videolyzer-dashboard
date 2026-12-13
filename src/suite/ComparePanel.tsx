@@ -7,6 +7,7 @@ import type { DevicesDocument, DeviceOptions, SettingsBlock } from "./types";
 import {
   compareRunText,
   estimateText,
+  friendlyApiSentence,
   LOG_SUMMARY_TEXT,
   pairProgressText,
   pairsDoneText,
@@ -16,6 +17,8 @@ import {
 import { useJob } from "./useJob";
 import { JobMessage } from "./JobMessage";
 import { RankResult } from "./RankResult";
+import { ErrorBox, Notice } from "../ui";
+import { noLongDashes } from "./verdict";
 
 export function ComparePanel({ paths, options, disabledReason, devices, onSettingsBlock }: {
   paths: string[];
@@ -153,9 +156,10 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
   };
   const sum = summarizeCompareEvents(compare.events);
   return <div className="suite-compare">
-    <label htmlFor="suite-mode">Comparison mode</label>
+    <label className="suite-label" htmlFor="suite-mode">Comparison mode</label>
     <select
       id="suite-mode"
+      className="ui-select suite-field"
       value={mode}
       onChange={e => setMode(e.target.value as "fast" | "accurate")}
     >
@@ -163,9 +167,10 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
       <option value="accurate">Accurate (much slower)</option>
     </select>
 
-    <label htmlFor="suite-top">Files kept per list (top K, 1-6)</label>
+    <label className="suite-label" htmlFor="suite-top">Files kept per list (top K, 1-6)</label>
     <input
       id="suite-top"
+      className="ui-input suite-field"
       type="number"
       min={1}
       max={6}
@@ -173,11 +178,11 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
       onChange={e => setTop(Number(e.target.value))}
     />
 
-    <label htmlFor="suite-out">Folder for the comparison reports</label>
-    <input id="suite-out" value={out} onChange={e => setOut(e.target.value)} />
+    <label className="suite-label" htmlFor="suite-out">Folder for the comparison reports</label>
+    <input id="suite-out" className="ui-input suite-field" value={out} onChange={e => setOut(e.target.value)} />
 
-    <p>{compareRunText(paths.length, top)}</p>
-    {disabledReason && <p>{disabledReason}</p>}
+    <p className="suite-text">{compareRunText(paths.length, top)}</p>
+    {disabledReason && <Notice>{disabledReason}</Notice>}
 
     {problems.length > 0
       && <ul className="suite-problems">
@@ -186,26 +191,27 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
 
     <button
       type="button"
+      className="primary-button suite-btn"
       disabled={disabledReason !== null || busy}
       onClick={() => start()}
     >
       {startingCompare ? "Starting the comparison…" : "Compare and rank"}
     </button>
 
-    {startError && <p role="alert">{startError}</p>}
-    {startingRank && <p>Starting the ranking…</p>}
+    {startError && <ErrorBox {...friendlyApiSentence(startError)} />}
+    {startingRank && <p className="suite-text">Starting the ranking…</p>}
 
     <JobMessage label="Comparison" job={compare} />
 
     {compare.status === "running"
       && <>
-        {sum.estimate && <p>{estimateText(sum.estimate, sum.estimate.mode)}</p>}
+        {sum.estimate && <p className="suite-text">{estimateText(sum.estimate, sum.estimate.mode)}</p>}
 
         {sum.saturated
-          ? <p>{SATURATED_TEXT}</p>
+          ? <p className="suite-text">{SATURATED_TEXT}</p>
           : sum.current
           && <>
-            <p>{pairProgressText(sum.current)}</p>
+            <p className="suite-text">{pairProgressText(sum.current)}</p>
             {sum.current.percent !== null
               && <progress
                 max={100}
@@ -214,8 +220,8 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
               />}
           </>}
 
-        <p>At least {pairsDoneText(sum)}</p>
-        <button type="button" disabled={compare.cancelRequested} onClick={() => void compare.cancel()}>Cancel comparison</button>
+        <p className="suite-text">At least {pairsDoneText(sum)}</p>
+        <button type="button" className="secondary-button suite-btn" disabled={compare.cancelRequested} onClick={() => void compare.cancel()}>Cancel comparison</button>
 
         <details className="suite-log">
           <summary>{LOG_SUMMARY_TEXT}</summary>
@@ -228,28 +234,30 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
     {compare.status === "cancelled" && lastRun
       && <button
         type="button"
+        className="secondary-button suite-btn"
         disabled={busy || disabledReason !== null}
         onClick={() => start(lastRun)}
       >Run the comparison again</button>}
 
     {compare.status !== "running" && isCompareDocument(compare.results)
       && <>
-        <p>{estimateText(compare.results.estimate, compare.results.mode)}</p>
+        <p className="suite-text">{estimateText(compare.results.estimate, compare.results.mode)}</p>
 
         <ul>
           {compare.results.pairs.map((p, i) => p.report === null && <li key={`${i}-${p.a}-${p.b}`}>
             Failed pair: {p.a} vs {p.b}
           </li>)}
-          {compare.results.dropped.map((d, i) => <li key={i}>Not compared: {d.file}: {d.reason}</li>)}
+          {compare.results.dropped.map((d, i) => <li key={i}>Not compared: {d.file}: {noLongDashes(d.reason)}</li>)}
         </ul>
       </>}
 
     {rankStartError
       && <>
-        <p role="alert">{rankStartError}</p>
+        <ErrorBox {...friendlyApiSentence(rankStartError)} />
         {lastRun && compareJobId
           && <button
             type="button"
+            className="secondary-button suite-btn"
             disabled={startingRank}
             onClick={() => startRank(lastRun, compareJobId)}
           >Retry ranking</button>}
@@ -257,7 +265,7 @@ export function ComparePanel({ paths, options, disabledReason, devices, onSettin
 
     <JobMessage label="Ranking" job={rank} />
     {rank.status === "running"
-      && <button type="button" disabled={rank.cancelRequested} onClick={() => void rank.cancel()}>Cancel ranking</button>}
+      && <button type="button" className="secondary-button suite-btn" disabled={rank.cancelRequested} onClick={() => void rank.cancel()}>Cancel ranking</button>}
 
     {rank.status === "done" && isRankDocument(rank.results)
       && <RankResult doc={rank.results} devices={devices} />}

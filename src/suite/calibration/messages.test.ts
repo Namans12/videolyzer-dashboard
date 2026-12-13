@@ -21,7 +21,7 @@ describe("calibration messages", () => {
     expect(calibrationAvailable({ kind: "loaded", info: versionInfo({ tool_version: "0.5.0", capabilities: [] }) })).toBe(false);
     expect(calibrationAvailable({ kind: "loaded", info: versionInfo({ status: "too_old", capabilities: ["calibration"] }) })).toBe(false);
     expect(calibrationAvailable({ kind: "loading" })).toBe(false);
-    expect(CALIBRATION_UPDATE_TEXT).toContain("update VideoSuite to 0.5.0");
+    expect(CALIBRATION_UPDATE_TEXT).toContain("update the comparison engine");
   });
   it("always includes the evidence word and handles hostile lookup keys", () => {
     expect(predictionText({ outcome: "yes", text: "HDR", evidence: "inferred" })).toBe("HDR [inferred]");

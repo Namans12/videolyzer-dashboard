@@ -72,8 +72,8 @@ describe("Suite screen", () => {
   });
   it.each([false, true])("loads once and shows legend/settings (StrictMode=%s)", async strict => {
     const fetch = setup(); render(<SuiteScreen />, strict ? { wrapper: StrictMode } : {});
-    expect(screen.getByText("Checking VideoSuite…")).toBeVisible(); expect(fetch).not.toHaveBeenCalled(); await tick();
-    expect(screen.getByText("VideoSuite 0.4.0 is ready.")).toBeVisible();
+    expect(screen.getByText("Checking the comparison engine…")).toBeVisible(); expect(fetch).not.toHaveBeenCalled(); await tick();
+    expect(screen.getByText("The comparison engine is ready.")).toBeVisible();
     for (const path of ["/suite/version", "/suite/devices", "/suite/settings"]) expect(callsTo(fetch, path)).toHaveLength(1);
     expect(screen.getByRole("region", { name: "Evidence legend" })).toBeVisible(); expect(screen.getByText("Settings at the last settings check:")).toBeVisible();
   });
@@ -106,7 +106,7 @@ describe("Suite screen", () => {
       if (url === API + "/suite/version?refresh=true") return jsonResponse(200, versionInfo({ status: "unavailable" }));
       return unexpectedFetch(url);
     });
-    render(<SuiteScreen />); await tick(); expect(screen.getByText("The Dashboard backend is not answering. Check that the app is running.")).toBeVisible();
+    render(<SuiteScreen />); await tick(); expect(screen.getByText("The app is not answering. Check that it is still running, then try again.")).toBeVisible();
     fireEvent.click(screen.getByText("Check again")); await tick(); expect(callsTo(fetch, "/suite/version?refresh=true")).toHaveLength(1);
   });
   it("scores exact quoted/non-ASCII paths and stops on done", async () => {
@@ -134,8 +134,8 @@ describe("Suite screen", () => {
       return unexpectedFetch(url);
     });
     const { container } = render(<SuiteScreen />); await tick(); enter(); fireEvent.click(screen.getByText("Score files")); await tick();
-    expect(screen.getByText(status === "gone" ? JOB_GONE_TEXT : "VideoSuite could not read any of the files.")).toBeVisible();
-    if (status === "error") expect(container.querySelector(".suite-details")).not.toHaveAttribute("open");
+    expect(screen.getByText(status === "gone" ? JOB_GONE_TEXT : "The app could not read any of the files.")).toBeVisible();
+    if (status === "error") expect(container.querySelector(".error-box details")).not.toHaveAttribute("open");
   });
   it("cancels then starts a new score without polling old job", async () => {
     let starts = 0; let polls = 0; const fetch = setup(url => {
@@ -187,11 +187,11 @@ describe("Suite screen", () => {
     const settings = () => within(screen.getByRole("region", { name: "Owner settings" }));
     if (!rankFirst) {
       fireEvent.click(screen.getByText("Score files")); await tick();
-      expect(settings().getByText("Settings file: D:\\Owner\\a.json (loaded)")).toBeVisible();
+      expect(settings().getByText("Your settings file was loaded.")).toBeVisible(); expect(settings().getByText("Settings file: D:\\Owner\\a.json")).toBeInTheDocument();
     }
     fireEvent.change(screen.getByLabelText("Folder for the comparison reports"), { target: { value: "D:\\Reports\\run" } }); fireEvent.click(screen.getByRole("button", { name: "Compare and rank" })); await tick(10);
-    expect(settings().getByText("Settings file: D:\\Owner\\b.json (could not be used; defaults in use)")).toBeVisible();
-    fireEvent.click(screen.getByText("Score files")); await tick(); expect(settings().getByText("Settings file: D:\\Owner\\a.json (loaded)")).toBeVisible();
+    expect(settings().getByText("Your settings file could not be used, so the defaults are in use.")).toBeVisible(); expect(settings().getByText("Settings file: D:\\Owner\\b.json")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Score files")); await tick(); expect(settings().getByText("Your settings file was loaded.")).toBeVisible(); expect(settings().getByText("Settings file: D:\\Owner\\a.json")).toBeInTheDocument();
     expect(settings().getByText("Settings used by the latest completed run:")).toBeVisible();
     expect(screen.getByText("Picture quality (device-neutral)")).toBeVisible();
     expect(within(screen.getByRole("region", { name: "Device check" })).getByRole("heading", { name: "clip_a_crf18.mkv" })).toBeVisible();

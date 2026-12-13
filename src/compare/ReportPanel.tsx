@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { API } from "../suite/config";
+import { reportTitle } from "../suite/verdict";
 import type { ReportRef } from "./types";
 
 type View =
@@ -28,7 +29,7 @@ const withQuery = (url: string, download: "0" | "1") => `${API}${url}?download=$
 
 /** The run's own reports, reached only through their opaque registry URLs. Text is shown as text after its
  *  hash is checked against the run result; an HTML report opens only in a fully sandboxed frame (no scripts). */
-export function ReportPanel({ reports }: { reports: ReportRef[] }) {
+export function ReportPanel({ reports, versions = [] }: { reports: ReportRef[]; versions?: string[] }) {
   const [open, setOpen] = useState<{ id: string; view: View } | null>(null);
   if (reports.length === 0) return <p className="compare-muted">This run produced no report files.</p>;
 
@@ -47,17 +48,23 @@ export function ReportPanel({ reports }: { reports: ReportRef[] }) {
       .catch(() => settle({ state: "failed" }));
   };
 
+  const titleOf = (ref: ReportRef) => reportTitle(ref.name, versions);
+  // Two reports of the same pair (for example a web and a text report) get their kind in the button name.
+  const labelOf = (verb: string, ref: ReportRef) => {
+    const same = reports.filter((r) => titleOf(r) === titleOf(ref)).length > 1;
+    return `${verb} report ${titleOf(ref)}${same ? ` (${KIND_TEXT[ref.kind]})` : ""}`;
+  };
   const current = open !== null ? reports.find((r) => r.report_id === open.id) ?? null : null;
   return <div>
     <ul className="compare-plain-list" aria-label="Reports">
       {reports.map((ref) => <li key={ref.report_id} className="compare-report">
-        <span className="compare-path">{ref.name}</span> <span className="compare-muted">({KIND_TEXT[ref.kind]})</span>{" "}
-        <button type="button" aria-label={`View ${ref.name}`} onClick={() => show(ref)}>View</button>
-        <a href={withQuery(ref.url, "1")} download={ref.name} aria-label={`Export ${ref.name}`}>Export</a>
+        <span className="compare-path">{titleOf(ref)}</span> <span className="compare-muted">({KIND_TEXT[ref.kind]})</span>{" "}
+        <button type="button" className="ui-quiet" aria-label={labelOf("View", ref)} onClick={() => show(ref)}>View</button>
+        <a href={withQuery(ref.url, "1")} className="ui-quiet compare-report-link" download={ref.name} aria-label={labelOf("Export", ref)}>Export</a>
       </li>)}
     </ul>
-    {current !== null && open !== null && <section className="compare-report-view" aria-label={`Report ${current.name}`}>
-      <h4 className="compare-path">{current.name}</h4>
+    {current !== null && open !== null && <section className="compare-report-view" aria-label={`Report ${titleOf(current)}`}>
+      <p className="compare-label compare-path">{titleOf(current)}</p>
       {open.view.state === "loading" && <p role="status">Loading the report…</p>}
       {open.view.state === "failed" && <p role="alert">The report could not be loaded. It may belong to a run the app no longer keeps.</p>}
       {open.view.state === "refused" && <p role="alert">This report changed after the run, so it is not shown.</p>}
@@ -65,9 +72,9 @@ export function ReportPanel({ reports }: { reports: ReportRef[] }) {
         {!open.view.checked && <p className="compare-muted">This browser could not check the report's checksum.</p>}
         <pre className="compare-report-text">{open.view.text}</pre>
       </>}
-      {open.view.state === "html" && <iframe sandbox="" title={`Report ${current.name}`} src={withQuery(current.url, "0")}
+      {open.view.state === "html" && <iframe sandbox="" title={`Report ${titleOf(current)}`} src={withQuery(current.url, "0")}
                                              className="compare-report-frame" referrerPolicy="no-referrer" />}
-      <button type="button" onClick={() => setOpen(null)}>Close the report</button>
+      <button type="button" className="secondary-button" onClick={() => setOpen(null)}>Close the report</button>
     </section>}
   </div>;
 }

@@ -7,5 +7,5 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.restoreAllMocks();                   // spies that make Storage throw (T14) are gone before clear()
-  try { localStorage.clear(); } catch { /* storage unavailable in this test */ }
+  try { localStorage.clear(); sessionStorage.clear(); } catch { /* storage unavailable in this test */ }
 });

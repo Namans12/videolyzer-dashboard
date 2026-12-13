@@ -1,5 +1,7 @@
 // src/suite/messages.ts — every sentence the Suite tab shows for a status, an error or a progress line.
 import type { VersionInfo } from "./types";
+import { friendlyError } from "../ui/text";
+import { SuiteApiError } from "./api";
 
 // ── HTTP errors ─────────────────────────────────────────────────────────────
 /** The readable part of an error body. A pydantic 422 list becomes "loc: msg; ..." and its `input` is never used. */
@@ -33,33 +35,46 @@ export function apiErrorSentence(status: number, detail: string): string {
   if (status === 404) return withDetail("Not found", detail);
   if (status === 409) return withDetail("Busy", detail);
   if (status === 422) return withDetail("The request is not valid", detail);
-  if (status === 503) return withDetail("VideoSuite is not available", detail);
+  if (status === 503) return withDetail("The comparison engine is not available", detail);
   return withDetail(`The Dashboard reported an error (HTTP ${status})`, detail);
+}
+
+/** An `apiErrorSentence` turned back into the friendly sentence for the screen; the sentence itself is the raw text
+ *  for a closed Details part (HTTP codes and backend wording never stand alone on screen). */
+export function friendlyApiSentence(sentence: string): { message: string; details: string | null } {
+  const status = sentence.startsWith("The Dashboard backend is not answering") ? 0
+    : sentence.startsWith("Busy") ? 409
+      : sentence.startsWith("Not found") ? 404
+        : sentence.startsWith("The request") ? 422
+          : sentence.startsWith("The comparison engine is not available") ? 503 : -1;
+  const detail = status === 404 && /path not found/i.test(sentence) ? "path not found" : "";
+  const message = status === -1 ? friendlyError(sentence).message : friendlyError(new SuiteApiError(status, detail)).message;
+  return { message, details: sentence };
 }
 
 // ── job error kinds (docs/SUITE_INTEGRATION.md section 3) ──────────────────────
 export const ERROR_KIND_SENTENCES: Record<string, string> = {
-  usage: "VideoSuite refused the request (a bad option or device profile).",
-  no_files: "VideoSuite could not read any of the files.",
-  ffprobe_missing: "ffprobe was not found, so VideoSuite cannot read the files. Reinstall the Comparizer.",
+  usage: "The comparison engine refused the request (a bad option or device profile).",
+  no_files: "The app could not read any of the files.",
+  ffprobe_missing: "ffprobe was not found, so the app cannot read the files. Reinstall the Comparizer.",
   failed_pairs: "Some comparison pairs failed; the pairs that finished are used.",
-  contract: "VideoSuite returned an answer the Dashboard cannot use.",
-  timeout: "VideoSuite took too long and was stopped.",
-  failed: "VideoSuite failed.",
-  unavailable: "VideoSuite is not installed or cannot be started.",
-  busy: "Another suite job holds the slot; wait for it to finish and try again.",
-  internal: "The Dashboard hit an internal error while running VideoSuite.",
+  contract: "The comparison engine returned an answer the app cannot use.",
+  timeout: "The comparison engine took too long and was stopped.",
+  failed: "The comparison engine failed.",
+  unavailable: "The comparison engine is not installed or cannot be started.",
+  busy: "Another job is running. Wait for it to finish and try again.",
+  internal: "The app hit an internal error while running the comparison engine.",
 };
 
 export function errorKindSentence(kind: string | null | undefined): string {
   return kind && Object.hasOwn(ERROR_KIND_SENTENCES, kind) ? ERROR_KIND_SENTENCES[kind] : "The job failed.";
 }
 
-export const UNREACHABLE_TEXT = "Lost contact with the Dashboard backend; retrying…";
-export const CANCELLING_TEXT = "Cancelling… (waiting for the Dashboard to stop the job)";
-export const CANCEL_FAILED_TEXT = "The cancel request did not reach the Dashboard; the job is still running.";
-export const NO_RECORDS_TEXT = "VideoSuite returned no records.";
-export const SUITE_DISABLED_TEXT = "The Suite controls are disabled until VideoSuite is ready.";
+export const UNREACHABLE_TEXT = "Lost contact with the app. Trying again…";
+export const CANCELLING_TEXT = "Cancelling… (waiting for the app to stop the job)";
+export const CANCEL_FAILED_TEXT = "The cancel request did not reach the app; the job is still running.";
+export const NO_RECORDS_TEXT = "The comparison engine returned no records.";
+export const SUITE_DISABLED_TEXT = "The Suite controls are disabled until the comparison engine is ready.";
 
 // ── version banner ──────────────────────────────────────────────────────────
 export type VersionState =
@@ -70,17 +85,20 @@ export type VersionState =
 export interface BannerText { tone: "ok" | "warn" | "error" | "info"; text: string; detail: string | null; }
 
 export function versionBanner(state: VersionState): BannerText {
-  if (state.kind === "loading") return { tone: "info", text: "Checking VideoSuite…", detail: null };
-  if (state.kind === "failed") return { tone: "error", text: apiErrorSentence(state.status, state.detail), detail: null };
+  if (state.kind === "loading") return { tone: "info", text: "Checking the comparison engine…", detail: null };
+  if (state.kind === "failed") {
+    const raw = apiErrorSentence(state.status, state.detail);
+    return { tone: "error", text: friendlyApiSentence(raw).message, detail: null };
+  }
   const { info } = state;
   const detail = info.message ? info.message : null;
   switch (info.status) {
-    case "ok": return { tone: "ok", text: `VideoSuite ${info.tool_version ?? "?"} is ready.`, detail: null };
-    case "too_old": return { tone: "warn", text: "The installed VideoSuite is too old for this screen.", detail };
-    case "unavailable": return { tone: "error", text: "VideoSuite is not installed or cannot be found.", detail };
-    case "error": return { tone: "error", text: "VideoSuite did not answer the version check.", detail };
-    case "unchecked": return { tone: "warn", text: "The Dashboard could not check the VideoSuite version.", detail };
-    default: return { tone: "error", text: "VideoSuite reported an unknown status.", detail };
+    case "ok": return { tone: "ok", text: "The comparison engine is ready.", detail: null };
+    case "too_old": return { tone: "warn", text: "The installed comparison engine is too old for this screen.", detail };
+    case "unavailable": return { tone: "error", text: "The comparison engine is not installed or cannot be found.", detail };
+    case "error": return { tone: "error", text: "The comparison engine did not answer the version check.", detail };
+    case "unchecked": return { tone: "warn", text: "The app could not check the comparison engine version.", detail };
+    default: return { tone: "error", text: "The comparison engine reported an unknown status.", detail };
   }
 }
 
@@ -139,9 +157,9 @@ export interface CompareProgress {
 
 /** Exactly the note suite_routes.run_compare_job appends after MAX_PROGRESS_EVENTS lines. */
 export const SATURATION_NOTE = "(further progress lines are not recorded)";
-export const SATURATED_TEXT = "The Dashboard stopped retaining progress lines; the comparison is still running.";
+export const SATURATED_TEXT = "The app stopped keeping progress lines; the comparison is still running.";
 export const LOG_SUMMARY_TEXT = "Last 50 retained progress lines";
-export const BAD_JOB_RESPONSE_TEXT = "The Dashboard returned an unusable job response.";
+export const BAD_JOB_RESPONSE_TEXT = "The app returned an answer it cannot use.";
 
 export function summarizeCompareEvents(events: unknown): CompareProgress {
   const out: CompareProgress = {
@@ -184,7 +202,7 @@ export function compareRunText(files: number, top: number): string {
 }
 
 export function estimateText(estimate: { pairs: number; minutes: number }, mode?: string): string {
-  return `VideoSuite's own rough estimate: about ${estimate.minutes} minutes for ${estimate.pairs} pair(s)${mode ? ` (${mode})` : ""}.`;
+  return `The app's own rough estimate: about ${estimate.minutes} minutes for ${estimate.pairs} pair(s)${mode ? ` (${mode})` : ""}.`;
 }
 
 export function pairProgressText(c: CurrentPair): string {

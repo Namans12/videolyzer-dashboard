@@ -5,6 +5,7 @@ import {
   AUDIO_NAMES, EVIDENCE_LEGEND_TEXT, EVIDENCE_MEANING, FS_NAMES, HDR_NOT_VERIFIED, PARTIAL_TEXT,
   basename, bestPlayerHeadline, deviceName, evidenceLabel, evidenceWord, foldIssues,
   formatCreditText, groupPlayback, issueLine, recordName, scoreText, sortIssues,
+  confidenceWord, distinguishingNames, firstSentence, hdrWord, noLongDashes, ordinal, reportTitle,
   unverifiedNotice, usbLine, verdictLabel,
 } from "./verdict";
 
@@ -150,7 +151,7 @@ describe("player, file and USB wording", () => {
     expect(bestPlayerHeadline({ ...best, switch: true, label: "Kodi on the TV (Dolby Vision compatibility mode on)" }))
       .toBe("Better player: Kodi on the TV (Dolby Vision compatibility mode on)");
     expect(bestPlayerHeadline({ ...best, verdict: "WONT_PLAY", switch: true })).toBe("No player on this device will play it");
-    expect(deviceName("sony_bravia_8_ii")).toBe("Sony BRAVIA 8 II");
+    expect(deviceName("sony_bravia_8_ii")).toBe("Sony Bravia 8 II");
     expect(deviceName("x")).toBe("x");
   });
 
@@ -175,9 +176,9 @@ describe("player, file and USB wording", () => {
 });
 
 describe("playback grouping", () => {
-  const ids = ["galaxy_tab_s9_ultra", "sony_bravia_8_ii", "vivobook_pro_16x"];
+  const ids = ["sony_bravia_8_ii", "vivobook_pro_16x", "galaxy_tab_s9_ultra"];
 
-  it("uses devices-document order, labels, defaults and the best player", () => {
+  it("uses the fixed order (TV, laptop, tablet), labels, defaults and the best player", () => {
     const devices = devicesDoc();
     const groups = groupPlayback(scoreRecord(0), devices);
     expect(groups.map((g) => g.deviceId)).toEqual(ids);
@@ -193,7 +194,7 @@ describe("playback grouping", () => {
     const groups = groupPlayback(scoreRecord(0), null);
     expect(groups.map((g) => g.deviceId)).toEqual(ids);
     const sony = groups.find((g) => g.deviceId === "sony_bravia_8_ii")!;
-    expect(sony.deviceLabel).toBe("Sony BRAVIA 8 II");
+    expect(sony.deviceLabel).toBe("Sony Bravia 8 II");
     expect(sony.players[0].playerLabel).toBe("builtin_usb");
     expect(sony.players.every((p) => !p.isDefault)).toBe(true);
   });
@@ -204,5 +205,37 @@ describe("playback grouping", () => {
     expect(groupPlayback(record, devicesDoc()).every((g) => g.best === null)).toBe(true);
     delete record.best_player;
     expect(groupPlayback(record, devicesDoc()).every((g) => g.best === null)).toBe(true);
+  });
+});
+
+describe("answer card wording", () => {
+  it("turns the gap between first and second into a word, never a number", () => {
+    expect(confidenceWord(55.9, 44.1)).toBe("near tie");
+    expect(confidenceWord(57, 43)).toBe("near tie");
+    expect(confidenceWord(57.5, 42.5)).toBe("slight edge");
+    expect(confidenceWord(70, 30)).toBe("slight edge");
+    expect(confidenceWord(70.5, 29.5)).toBe("clear win");
+    expect(confidenceWord(75, null)).toBeNull();
+  });
+  it("writes places, HDR names and one plain sentence", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]);
+    expect(hdrWord("dolby_vision")).toBe("Dolby Vision");
+    expect(hdrWord("HDR10+")).toBe("HDR10+");
+    expect(hdrWord("hdr10")).toBe("HDR10");
+    expect(hdrWord("weird")).toBe("weird");
+    expect(firstSentence("It plays well. It has more. Third.")).toBe("It plays well.");
+    expect(firstSentence("No full stop here")).toBe("No full stop here.");
+    expect(firstSentence("It is good \u2014 really good.")).toBe("It is good, really good.");
+    expect(noLongDashes("a \u2013 b")).toBe("a, b");
+  });
+  it("shortens two long release names to what tells them apart and keeps short names whole", () => {
+    expect(distinguishingNames("BYNDR.mkv", "Ben The Men.mp4")).toEqual(["BYNDR.mkv", "Ben The Men.mp4"]);
+    expect(distinguishingNames("Obsession 2025 UHD BluRay Remux BTM", "Obsession 2025 UHD BluRay Remux TRB")).toEqual(["BTM", "TRB"]);
+    expect(distinguishingNames("Same Long Name Here", "Same Long Name Here")).toEqual(["Same Long Name Here", "Same Long Name Here"]);
+  });
+  it("builds a report title from the version names and leaves other names alone", () => {
+    expect(reportTitle("BYNDR_vs_Ben_The_Men_accurate_f5fe396524.html", ["BYNDR.mkv", "Ben The Men.mp4"])).toBe("BYNDR.mkv vs Ben The Men.mp4");
+    expect(reportTitle("A_vs_B_accurate_f5fe396524.json", [])).toBe("A vs B");
+    expect(reportTitle("summary.json", ["A.mkv"])).toBe("summary.json");
   });
 });

@@ -521,16 +521,16 @@ export function asRunJob(value: unknown): RunJob {
 // ── suite capability ───────────────────────────────────────────────────────────
 export const UNIFIED_MIN_VERSION = "0.7.0";
 export const UNIFIED_CAPABILITIES = ["compare_all", "compare_plan", "neutral_only", "record_snapshot", "quick_recommendations"];
-export const UNIFIED_UPDATE_TEXT = "This screen needs VideoSuite 0.7.0 or later. Run the latest Video Comparator installer, "
+export const UNIFIED_UPDATE_TEXT = "This screen needs a newer comparison engine. Run the latest Video Comparator installer, "
   + "then restart the app. Advanced and Calibration keep working with the installed suite.";
 
 /** Whether the installed suite can run the unified flow (the backend checks again before work). */
 export function unifiedSupport(info: VersionInfo | null): { ok: boolean; text: string } {
-  if (info === null) return { ok: false, text: "Checking VideoSuite…" };
-  if (info.status !== "ok") return { ok: false, text: `VideoSuite is not ready. ${info.message || ""}`.trim() };
+  if (info === null) return { ok: false, text: "Checking the comparison engine…" };
+  if (info.status !== "ok") return { ok: false, text: `The comparison engine is not ready. ${info.message || ""}`.trim() };
   const caps = Array.isArray(info.capabilities) ? info.capabilities : [];
   if (!UNIFIED_CAPABILITIES.every((c) => caps.includes(c))) return { ok: false, text: UNIFIED_UPDATE_TEXT };
-  return { ok: true, text: `VideoSuite ${info.tool_version ?? "?"} is ready.` };
+  return { ok: true, text: "The comparison engine is ready." };
 }
 
 // ── fixed devices ──────────────────────────────────────────────────────────────
@@ -569,20 +569,19 @@ export function playerLabel(devices: DevicesDocument | null, device: string | nu
 }
 
 // ── copy ───────────────────────────────────────────────────────────────────────
-export const ONE_TITLE_TEXT = "Add versions of one movie/title only. If you mixed titles or episodes, remove them and start "
-  + "a separate run for each title.";
+export const ONE_TITLE_TEXT = "Add versions of one movie only.";
 export const TRANSFER_NOTICE = "Checking magnet links fetches limited pieces of each movie (the start, and for MP4/M2TS "
   + "also the end) and may exchange data with other peers. It is not a full download, and the facts it reads are partial.";
-export const CLOSE_TAB_TEXT = "You can close this tab. Reopen the shortcut to return. Use Quit to stop the app.";
-export const FULL_NEEDS_FILES_TEXT = "Download the files first, then choose Downloaded files.";
+export const CLOSE_TAB_TEXT = "You can close this tab. The app keeps working; reopen the shortcut to see the answer.";
+export const FULL_NEEDS_FILES_TEXT = "Download the files first";
 export const RESULTS_LABELS: Record<ResultsChoice, string> = { overall: "Best overall", device: "Best for my device", both: "Both" };
-export const DEPTH_LABELS: Record<Depth, string> = { quick: "Quick (metadata)", full: "Full (picture comparison)" };
+export const DEPTH_LABELS: Record<Depth, string> = { quick: "Quick", full: "Full" };
 export const FS_LABELS: Record<FsChoice, string> = { exfat: "exFAT", fat32: "FAT32", ntfs: "NTFS" };
 export const AUDIO_LABELS: Record<AudioOutput, string> = { tv_speakers: "TV speakers", soundbar: "Soundbar", avr: "AV receiver" };
 export const STAGE_TEXT: Record<RunStage, string> = {
-  planning: "Reading the files and planning…", selection_required: "Choose one video file for each link.",
-  awaiting_confirmation: "Plan ready. Check it, then start.", facts: "Reading file facts…",
-  pixels: "Comparing the pictures pair by pair…", rank: "Ranking…", done: "Finished.", error: "Stopped with a problem.",
+  planning: "Checking your versions…", selection_required: "Choose one video file for each link.",
+  awaiting_confirmation: "Plan ready. Check it, then start.", facts: "Reading the versions",
+  pixels: "Comparing the pictures", rank: "Ranking the versions", done: "Finished.", error: "Stopped with a problem.",
   cancelled: "Cancelled.",
 };
 
@@ -602,6 +601,8 @@ export interface CompareForm {
   fs: FsChoice | null;
   audioOutput: AudioOutput | null;
   lang: string;
+  /** The depth chosen for downloaded files, kept while Magnets (always Quick) is shown. */
+  filesDepth?: Depth;
 }
 
 export function defaultPlayerFor(devices: DevicesDocument | null, device: string): string {
@@ -617,9 +618,29 @@ export function defaultForm(kind: InputKind, devices: DevicesDocument | null): C
   };
 }
 
-/** Switching input resets the displayed depth default and any file-entry choices. */
+/** Switching input clears the file-entry choices. Magnets are always Quick; coming back to files restores the owner's
+ *  own depth choice (Full the first time). */
 export function switchInput(form: CompareForm, kind: InputKind): CompareForm {
-  return { ...form, inputKind: kind, depth: kind === "magnets" ? "quick" : "full", fileChoices: {} };
+  if (kind === "magnets") {
+    return { ...form, inputKind: kind, depth: "quick", filesDepth: form.inputKind === "files" ? form.depth : form.filesDepth, fileChoices: {} };
+  }
+  const depth = form.inputKind === "magnets" ? form.filesDepth ?? "full" : form.depth;
+  return { ...form, inputKind: kind, depth, filesDepth: undefined, fileChoices: {} };
+}
+
+/** The form that would have produced this request (to refill the screen after a reload). */
+export function formFromRequest(r: RunRequest): CompareForm {
+  const base = defaultForm(r.input_kind, null);
+  const magnets = r.magnets ?? [];
+  const fileChoices: Record<string, number> = {};
+  for (const m of magnets) if (m.file_index !== null && m.file_index !== undefined) fileChoices[m.uri] = m.file_index;
+  return {
+    ...base,
+    pathsText: (r.paths ?? []).join("\n"), magnetsText: magnets.map((m) => m.uri).join("\n"), fileChoices,
+    results: r.results, depth: r.depth,
+    device: r.device ?? base.device, primaryPlayer: r.primary_player ?? "", includeAlternatives: r.include_alternatives,
+    fs: r.fs, audioOutput: r.audio_output, lang: r.lang,
+  };
 }
 
 /** A new device starts from its own default player and its own saved conditions: a USB file system or audio output
@@ -671,8 +692,7 @@ export function checkCandidates(kind: InputKind, text: string): { items: string[
       if (line.length > 8192) { problems.push(`Line ${n} is too long for a magnet link.`); return; }
       if (!line.startsWith("magnet:?")) { problems.push(`Line ${n} is not a magnet link (it must start with magnet:?).`); return; }
       if (!hasUsableInfoHash(line)) {
-        problems.push(`Line ${n} is not a usable magnet link: the part after urn:btih: must be the 40-character torrent hash `
-          + "(0-9 and A-F) or its 32-character form (A-Z and 2-7). Copy the whole link again.");
+        problems.push(`Line ${n} is not a usable magnet link. It looks cut off or damaged. Copy the whole link again.`);
         return;
       }
       const key = line.toLowerCase();
@@ -726,7 +746,7 @@ export function buildRunRequest(form: CompareForm): RunRequest {
     primary_player: overall ? null : form.primaryPlayer,
     player: overall ? null : form.includeAlternatives ? "all" : form.primaryPlayer,
     include_alternatives: form.includeAlternatives,
-    fs: overall ? null : form.fs, lang: form.lang, audio_output: overall ? null : form.audioOutput,
+    fs: overall ? null : form.fs, lang: overall && !LANG.test(form.lang) ? "eng" : form.lang, audio_output: overall ? null : form.audioOutput,
   };
 }
 
@@ -734,10 +754,10 @@ export function buildRunRequest(form: CompareForm): RunRequest {
 export function formProblem(form: CompareForm, devices: DevicesDocument | null): string | null {
   const text = form.inputKind === "files" ? form.pathsText : form.magnetsText;
   if (checkCandidates(form.inputKind, text).problems.length > 0) {
-    return form.inputKind === "files" ? "Add 2–50 distinct video files above first." : "Add 2–8 distinct magnet links above first.";
+    return form.inputKind === "files" ? "Add 2 to 50 different video files first." : "Add 2 to 8 different magnet links first.";
   }
-  if (!LANG.test(form.lang)) return "Language must be a code such as eng or pt-BR.";
   if (form.results !== "overall") {
+    if (!LANG.test(form.lang)) return "Language must be a code such as eng or pt-BR.";
     const device = supportedDevices(devices).find((d) => d.id === form.device);
     if (!device) return "The device list is not available yet, so only Best overall can run.";
     if (!device.players.some((p) => p.id === form.primaryPlayer)) return "Choose a player for this device.";

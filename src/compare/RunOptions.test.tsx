@@ -21,17 +21,15 @@ describe("RunOptions", () => {
     const group = screen.getByRole("radiogroup", { name: "Device" });
     const radios = within(group).getAllByRole("radio");
     expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual(["sony_bravia_8_ii", "vivobook_pro_16x", "galaxy_tab_s9_ultra"]);
-    expect(radios.map((r) => r.getAttribute("aria-label") ?? r.closest("label")?.textContent)).toEqual([
+    expect(radios.map((r) => r.closest("label")?.textContent)).toEqual([
       expect.stringContaining("Sony Bravia 8 II (TV)"), expect.stringContaining("ASUS Vivobook Pro 16X (laptop)"),
       expect.stringContaining("Galaxy Tab S9 Ultra (tablet)"),
     ]);
     expect(screen.queryByText(/Unknown projector/)).toBeNull();
-    // the catalogue's own label and players come from the real devices response
-    expect(group).toHaveTextContent(doc.devices.find((d) => d.id === "sony_bravia_8_ii")!.label);
     const player = screen.getByRole("combobox", { name: "Player" });
     expect(within(player).getAllByRole("option").map((o) => (o as HTMLOptionElement).value)).toEqual(["builtin_usb", "kodi", "just_player"]);
     expect(player).toHaveValue("builtin_usb");
-    for (const name of [/add/i, /remove/i, /restore/i, /reorder/i, /move up/i, /move down/i, /manage/i, /my devices/i]) {
+    for (const name of [/add/i, /remove/i, /restore/i, /reorder/i, /move up/i, /move down/i, /manage/i]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     fireEvent.click(screen.getByRole("radio", { name: /Galaxy Tab S9 Ultra/ }));
@@ -40,24 +38,25 @@ describe("RunOptions", () => {
       .toHaveValue(tabPlayers.find((p) => p.default)?.id ?? tabPlayers[0].id);
   });
 
-  it("keeps Full disabled for magnets and states download-files-first", () => {
+  it("keeps Full disabled for magnets and says to download the files first", () => {
     render(<Harness kind="magnets" />);
     expect(screen.getByRole("radio", { name: /Quick/ })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Full/ })).toBeDisabled();
     expect(screen.getByText(FULL_NEEDS_FILES_TEXT)).toBeInTheDocument();
-    expect(FULL_NEEDS_FILES_TEXT).toBe("Download the files first, then choose Downloaded files.");
+    expect(FULL_NEEDS_FILES_TEXT).toBe("Download the files first");
   });
 
-  it("disables device, player and conditions for Overall and restores them for Device", () => {
+  it("hides device, player and conditions for Best overall and brings them back for Best for my device", () => {
     let last: CompareForm | null = null;
     render(<Harness onForm={(f) => { last = f; }} />);
     expect(screen.getByRole("radio", { name: /^Both/ })).toBeChecked();
     fireEvent.click(screen.getByRole("radio", { name: /^Best overall/ }));
-    for (const radio of within(screen.getByRole("radiogroup", { name: "Device" })).getAllByRole("radio")) expect(radio).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Player" })).toBeDisabled();
-    expect(screen.getByRole("checkbox", { name: /alternatives/i })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "USB file system" })).toBeDisabled();
-    expect(screen.getByRole("combobox", { name: "Audio output" })).toBeDisabled();
+    expect(screen.queryByRole("radiogroup", { name: "Device" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Player" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /alternatives/i })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "USB file system" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Audio output" })).toBeNull();
+    expect(screen.queryByText("About my devices")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /^Best for my device/ }));
     expect(screen.getByRole("combobox", { name: "Player" })).toBeEnabled();
     fireEvent.change(screen.getByRole("combobox", { name: "Player" }), { target: { value: "just_player" } });
@@ -67,9 +66,21 @@ describe("RunOptions", () => {
     expect(screen.getByRole("combobox", { name: "USB file system" })).toHaveValue("");
   });
 
-  it("explains that Quick estimates from metadata while Full measures the picture", () => {
+  it("keeps conditions and device facts in closed disclosures, with the current values in the summary", () => {
     render(<Harness />);
-    expect(screen.getByRole("radiogroup", { name: "Depth" })).toHaveTextContent("picture not measured");
-    expect(screen.getByRole("radiogroup", { name: "Depth" })).toHaveTextContent("every pair");
+    const conditions = screen.getByText("Playback conditions").closest("details")!;
+    expect(conditions).not.toHaveAttribute("open");
+    expect(conditions.querySelector("summary")).toHaveTextContent("USB: saved setting, Audio: saved setting, Language: English");
+    fireEvent.change(screen.getByRole("combobox", { name: "USB file system" }), { target: { value: "exfat" } });
+    expect(conditions.querySelector("summary")).toHaveTextContent("USB: exFAT");
+    const about = screen.getByText("About my devices").closest("details")!;
+    expect(about).not.toHaveAttribute("open");
+    expect(within(about).getAllByRole("article")).toHaveLength(3);
+  });
+
+  it("gives Quick and Full a short hint each", () => {
+    render(<Harness />);
+    expect(screen.getByRole("radiogroup", { name: "Depth" })).toHaveTextContent("Picture not measured");
+    expect(screen.getByRole("radiogroup", { name: "Depth" })).toHaveTextContent("Measures the picture");
   });
 });

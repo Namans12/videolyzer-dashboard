@@ -1,0 +1,302 @@
+/* Shared UI kit: the only place for shared styles. Tokens come from .app-shell in App.css. */
+
+/* ── Multi-magnet chip list ─────────────────────────────────────────────────
+   Replaces the old textarea. Each pasted URI collapses to a "Magnet N" pill
+   so the input stays tidy and the count is glanceable. */
+.magnet-chip-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  min-height: 64px;
+  background: var(--textarea-bg);
+  border: 1px solid var(--textarea-border);
+  border-radius: 10px;
+  transition: border-color .15s ease;
+}
+.magnet-chip-container:focus-within { border-color: var(--accent-bright); }
+
+.magnet-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pill,
+.magnet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 8px;
+  border-radius: 999px;
+  background: rgba(41,151,255,0.16);
+  border: 1px solid rgba(41,151,255,0.32);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--page-text);
+}
+.theme-light .pill,
+html[data-theme="light"] .pill,
+.app-shell[data-theme="light"] .pill,
+.theme-light .magnet-chip,
+html[data-theme="light"] .magnet-chip,
+.app-shell[data-theme="light"] .magnet-chip {
+  background: rgba(34,102,227,0.10);
+  border-color: rgba(34,102,227,0.30);
+}
+.pill-label,
+.magnet-chip-label { font-weight: 500; }
+.pill-remove,
+.magnet-chip-remove {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--muted-text);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  transition: background-color .15s, color .15s;
+}
+.pill-remove:hover:not(:disabled),
+.magnet-chip-remove:hover:not(:disabled) {
+  background: rgba(255,69,58,0.15);
+  color: #ff453a;
+}
+.pill-hint { margin: 6px 0 0; font-size: 13px; color: var(--soft-text); }
+.ui-quiet,
+.magnet-chip-clear {
+  margin-left: 4px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--soft-text);
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.ui-quiet:hover:not(:disabled),
+.magnet-chip-clear:hover:not(:disabled) { color: var(--accent-bright); background: rgba(41,151,255,0.10); }
+
+.magnet-chip-input {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--textarea-text);
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 4px 6px;
+  min-height: 28px;
+  outline: none;
+}
+.magnet-chip-input::placeholder { color: var(--textarea-placeholder); }
+.magnet-chip-input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Buttons ─────────────────────────────────────────────────────────────────── */
+.secondary-button, .primary-button {
+  border: none;
+  border-radius: 980px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.secondary-button {
+  background: transparent;
+  color: var(--accent-bright);
+  border: 1px solid var(--accent-bright);
+  font-size: 15px;
+  font-weight: 400;
+  padding: 9px 18px;
+}
+.secondary-button:hover:not(:disabled)    { background: rgba(41,151,255,.1); }
+.primary-button {
+  background: var(--accent);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 400;
+  padding: 12px 32px;
+}
+.primary-button:hover:not(:disabled)      { background: #1981eb; }
+.secondary-button:disabled,
+.primary-button:disabled   { opacity: .6; cursor: not-allowed; }
+
+/* ── Error ───────────────────────────────────────────────────────────────────── */
+.error-box {
+  margin-top: -8px;
+  border: 1px solid rgba(255,59,48,.35);
+  border-radius: 12px;
+  background: rgba(127,29,29,.2);
+  color: #fecaca;
+  padding: 12px 14px;
+  position: relative;
+  z-index: 10;
+}
+
+/* Light theme: the dark-tuned error text (#fecaca) is unreadable on a light page. */
+.theme-light .error-box,
+html[data-theme="light"] .error-box,
+.app-shell[data-theme="light"] .error-box {
+  color: var(--severity-error);
+  background: rgba(200,30,30,.08);
+}
+.error-box p { margin: 0; }
+.error-box details { margin-top: 6px; font-size: 13px; }
+.error-box summary { cursor: pointer; }
+.error-box pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+
+/* Focus ring shared by every kit control. */
+.pill-remove:focus-visible, .ui-quiet:focus-visible,
+.primary-button:focus-visible, .secondary-button:focus-visible,
+.ui-select:focus-visible, .ui-input:focus-visible,
+.ui-disclosure > summary:focus-visible,
+.ui-choice input:focus-visible + .ui-choice-face {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+/* ── Card, title ─────────────────────────────────────────────────────────── */
+.ui-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 22px;
+  background: var(--card-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  color: var(--page-text);
+}
+.ui-card-title { margin: 0; font-size: 20px; font-weight: 600; color: var(--page-text); }
+
+/* ── Select / text input ─────────────────────────────────────────────────── */
+.ui-select, .ui-input {
+  box-sizing: border-box;
+  padding: 9px 12px;
+  background: var(--textarea-bg);
+  color: var(--textarea-text);
+  border: 1px solid var(--textarea-border);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color .15s ease;
+}
+.ui-select { min-width: 260px; max-width: 100%; }
+.ui-input { min-width: 260px; }
+.ui-select:focus, .ui-input:focus { border-color: var(--accent-bright); }
+.ui-select:disabled, .ui-input:disabled { opacity: .5; cursor: not-allowed; }
+.ui-input::placeholder { color: var(--textarea-placeholder); }
+
+/* ── Table ───────────────────────────────────────────────────────────────── */
+.ui-table-wrap { overflow-x: auto; max-width: 100%; }
+.ui-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ui-table th, .ui-table td {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--compare-cell-border);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.ui-table th { font-weight: 600; color: var(--muted-text); }
+.ui-table th:first-child, .ui-table td:first-child { min-width: 280px; }
+
+/* ── Notice ──────────────────────────────────────────────────────────────── */
+.ui-notice {
+  padding: 10px 14px;
+  border: 1px solid var(--severity-warn);
+  border-radius: 12px;
+  background: var(--compare-cell-bg);
+  color: var(--page-text);
+  font-size: 14px;
+}
+.ui-notice p { margin: 0; }
+
+/* ── Choice pills ────────────────────────────────────────────────────────── */
+.ui-choice-group { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: none; }
+.ui-choice { position: relative; display: inline-flex; }
+.ui-choice input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+}
+.ui-choice-face {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 16px;
+  border: 1px solid var(--textarea-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--page-text);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.ui-choice-hint { font-size: 12px; color: var(--soft-text); }
+.ui-choice:hover input:not(:disabled) + .ui-choice-face { border-color: var(--accent-bright); }
+.ui-choice input:checked + .ui-choice-face {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.ui-choice input:checked + .ui-choice-face .ui-choice-hint { color: rgba(255,255,255,.8); }
+.ui-choice input:disabled + .ui-choice-face { opacity: .5; cursor: not-allowed; }
+
+/* ── Steps (1-2-3) ───────────────────────────────────────────────────────── */
+.ui-steps { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--soft-text); }
+.ui-steps li { display: inline-flex; align-items: center; gap: 6px; }
+.ui-steps li + li::before { content: ""; width: 20px; height: 1px; background: var(--panel-border); }
+.ui-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--textarea-border);
+  font-size: 12px;
+}
+.ui-steps li[aria-current="step"] { color: var(--page-text); font-weight: 600; }
+.ui-steps li[aria-current="step"] .ui-step-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* ── Disclosure ──────────────────────────────────────────────────────────── */
+.ui-disclosure {
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 0 14px;
+  color: var(--page-text);
+}
+.ui-disclosure > summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted-text);
+}
+.ui-disclosure[open] > summary { margin-bottom: 4px; }
+.ui-disclosure > :not(summary) { padding-bottom: 12px; }
+.ui-notice .ui-disclosure { border: none; padding: 0; margin-top: 4px; }
+
+/* ── Status dot ──────────────────────────────────────────────────────────── */
+.ui-status-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--soft-text);
+  vertical-align: middle;
+}
+.ui-status-dot.ok { background: var(--ok); }
+.ui-status-dot.warn { background: var(--severity-warn); }
+.ui-status-dot.bad { background: var(--severity-error); }
+
+/* Pill input counter ("3 added") */
+.pill-count { margin-left: 8px; font-weight: 400; font-size: 12px; color: var(--accent-bright); }

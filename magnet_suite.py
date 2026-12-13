@@ -17,6 +17,19 @@ NEEDS_CAPABILITY = "score_partial"
 TOO_OLD_MESSAGE = "The installed VideoSuite cannot score partial downloads (needs 0.4.0 or later); reinstall the Comparizer."
 
 
+LINK_TIMEOUT = "This link took too long to read."
+LINK_FAILED = "The app could not read this link's details."
+LINK_CANCELLED = "The run was cancelled before this link was read."
+
+
+def _plain(kind: Any, raw: Any) -> str:
+    """One plain sentence per error kind; the raw text goes to the log only."""
+    logger.warning("VideoSuite partial error (%s): %s", kind, raw)
+    if str(raw).strip().lower() == "cancelled":
+        return LINK_CANCELLED
+    return LINK_TIMEOUT if kind == "timeout" else LINK_FAILED
+
+
 def _internal() -> Dict[str, Any]:
     return {"status": "error", "error_kind": "internal", "message": "VideoSuite scoring failed"}
 
@@ -121,7 +134,7 @@ def partial_facts(entries, emit, cancel_check, *, client, clock=time.monotonic, 
             row['error'] = dict(status='unavailable', error_kind='unavailable', message=UNAVAILABLE_DETAIL)
         except Exception as exc:
             row['error'] = dict(status='error', error_kind=getattr(exc, 'kind', 'probe'),
-                                message=getattr(exc, 'message', 'Could not read partial facts'))
+                                message=_plain(getattr(exc, 'kind', 'probe'), getattr(exc, 'message', 'Could not read partial facts')))
         detached.append(row)
     return detached
 
@@ -138,7 +151,7 @@ def partial_snapshot(entries):
                                    size=r['source'].get('probed_bytes', 0), mtime_ns=0))
         else:
             candidates.append(dict(path=row['path'], id=None, status='unreadable',
-                                   reason=row.get('error', {}).get('message', 'Could not read partial facts'),
+                                   reason=row.get('error', {}).get('message', LINK_FAILED),
                                    size=None, mtime_ns=None))
     version = records[0]['facts_version'] if records else 2
     return dict(schema='videosuite-record-snapshot/1', facts_version=version, records=records,
@@ -179,6 +192,6 @@ def recommend_partials(entries: List[dict], emit: Callable[[str], None], cancel_
         error = dict(status='unavailable', message=UNAVAILABLE_DETAIL)
     except Exception as exc:
         error = dict(status='error', error_kind=getattr(exc, 'kind', 'internal'),
-                     message=getattr(exc, 'message', 'VideoSuite recommendation failed'))
+                     message=_plain(getattr(exc, 'kind', 'internal'), getattr(exc, 'message', 'VideoSuite recommendation failed')))
     return {r['key']: dict(r.get('error') or error or {'status': 'ok'}, record=r.get('record'),
                            recommendation=doc if 'error' not in r else None) for r in rows}

@@ -20,9 +20,8 @@ import { CalibrationScreen } from "./suite/calibration/CalibrationScreen";
 import { MagnetSuiteBlock } from "./suite/MagnetSuiteBlock";
 import { AppConnection } from "./app/AppControls";
 import { CompareScreen } from "./compare/CompareScreen";
-import { DevicesInfo } from "./devices/DevicesInfo";
-import { getDevices } from "./suite/api";
-import type { DevicesDocument } from "./suite/types";
+import { Notice, PillInput } from "./ui";
+import { Welcome } from "./welcome/Welcome";
 
 // ── Magnet link icon (reusable) ──────────────────────────────────────────────
 // Renders the same SVG used in the magnet input field, wrapped in an <a>
@@ -181,7 +180,7 @@ function SeriesComparisonView({ data }: { data: EpisodeComparison }) {
                       borderTop: "1px solid var(--compare-cell-border)",
                       borderLeft: "1px solid var(--compare-cell-border)",
                     }}>
-                      {sc === undefined ? "—" : `${sc}/100`}
+                      {sc === undefined ? "-" : `${sc}/100`}
                     </div>
                   );
                 })}
@@ -216,8 +215,8 @@ function SeriesComparisonView({ data }: { data: EpisodeComparison }) {
           })}
         </div>
         <p style={{ fontSize: 11, color: "var(--soft-text)", marginTop: 8 }}>
-          Scores are the composite (0–100) for each torrent's copy of that episode. Green = episode winner;
-          “—” = that torrent doesn’t include the episode. Click a row for the full per-episode metadata matrix.
+          Scores are the composite (0 to 100) for each torrent's copy of that episode. Green = episode winner;
+          “-” = that torrent doesn’t include the episode. Click a row for the full per-episode metadata matrix.
         </p>
       </div>
     </section>
@@ -270,17 +269,17 @@ function EpisodeMatrix({ comparison }: { comparison: ComparisonPayload }) {
 const VIDEO_EXTS = [".mkv", ".mp4", ".ts", ".m2ts", ".hevc", ".h265"];
 
 const DV_HIERARCHY = [
-  { label: "Profile 7 FEL", verdict: "Best Source",    cls: "r1", notes: "Full dual-layer DV — but EL is WASTED on Bravia 8 II. Convert to P8.1 MP4 for this TV." },
-  { label: "Profile 7 MEL", verdict: "Excellent", cls: "r2", notes: "Thin EL stub — RPU accessible via Just Player on some Sony TVs. Better than FEL for this TV." },
-  { label: "Profile 8.1",   verdict: "Best for TV", cls: "r3", notes: "Single-layer DV, HDR10-compat base — 100% utilized on Bravia 8 II. Ideal target in MP4." },
+  { label: "Profile 7 FEL", verdict: "Best Source",    cls: "r1", notes: "Full dual-layer DV, but EL is WASTED on Bravia 8 II. Convert to P8.1 MP4 for this TV." },
+  { label: "Profile 7 MEL", verdict: "Excellent", cls: "r2", notes: "Thin EL stub, RPU accessible via Just Player on some Sony TVs. Better than FEL for this TV." },
+  { label: "Profile 8.1",   verdict: "Best for TV", cls: "r3", notes: "Single-layer DV, HDR10-compat base, 100% utilized on Bravia 8 II. Ideal target in MP4." },
   { label: "Profile 8.4",   verdict: "Very Good", cls: "r3", notes: "Single-layer DV on HLG base." },
-  { label: "Profile 5",     verdict: "Very Good", cls: "r3", notes: "Single-layer streaming DV — no HDR10 fallback." },
+  { label: "Profile 5",     verdict: "Very Good", cls: "r3", notes: "Single-layer streaming DV, no HDR10 fallback." },
   { label: "Profile 8.2",   verdict: "Good",      cls: "r5", notes: "Single-layer DV, SDR-compat base." },
-  { label: "Profile 4",     verdict: "Limited",   cls: "r6", notes: "Older dual-layer — limited consumer support." },
+  { label: "Profile 4",     verdict: "Limited",   cls: "r6", notes: "Older dual-layer, limited consumer support." },
 ];
 
 const HDR_HIERARCHY = [
-  { label: "HDR10+", verdict: "Falls to HDR10", cls: "r9", notes: "Sony Bravia does not support HDR10+. File plays as HDR10 — no dynamic metadata benefit on this TV." },
+  { label: "HDR10+", verdict: "Falls to HDR10", cls: "r9", notes: "Sony Bravia does not support HDR10+. File plays as HDR10, no dynamic metadata benefit on this TV." },
   { label: "HDR10",  verdict: "Decent",    cls: "r9",  notes: "Static metadata HDR." },
   { label: "HLG",    verdict: "Basic",     cls: "r10", notes: "Broadcast HDR." },
   { label: "SDR",    verdict: "Worst",     cls: "r11", notes: "No HDR." },
@@ -295,11 +294,11 @@ function cleanFileName(name: string): string {
   return name.replace(/^[0-9a-f]{32}_/i, "");
 }
 
-// Plan 4B: Compare is home; Calibration (TV), read-only Devices info and Advanced sit beside it. The old Analyze and
+// Plan 4B: Compare is home; Calibration (TV) and Advanced sit beside it (device facts live under Compare). The old Analyze and
 // Suite screens are Advanced's own sub-tabs; a legacy stored "analyze"/"suite" opens that sub-tab under Advanced.
-type AppTab = "compare" | "calibration" | "devices" | "advanced";
+type AppTab = "compare" | "calibration" | "advanced";
 type AdvancedView = "analyze" | "suite";
-const TABS: readonly AppTab[] = ["compare", "calibration", "devices", "advanced"];
+const TABS: readonly AppTab[] = ["compare", "calibration", "advanced"];
 const VIEWS: readonly AdvancedView[] = ["analyze", "suite"];
 const TAB_KEY = "active_tab";
 const VIEW_KEY = "advanced_view";
@@ -308,7 +307,7 @@ function readStoredTabs(): { tab: AppTab; view: AdvancedView } {
     const stored = localStorage.getItem(TAB_KEY);
     const view: AdvancedView = localStorage.getItem(VIEW_KEY) === "suite" ? "suite" : "analyze";
     if (stored === "analyze" || stored === "suite") return { tab: "advanced", view: stored };
-    if (stored === "calibration" || stored === "devices" || stored === "advanced") return { tab: stored, view };
+    if (stored === "calibration" || stored === "advanced") return { tab: stored, view };   // a stored "devices" opens Compare
     return { tab: "compare", view };
   }
   catch { return { tab: "compare", view: "analyze" }; }
@@ -325,25 +324,8 @@ function rovingKey<T extends string>(key: string, list: readonly T[], current: T
   if (key === "ArrowLeft") return list[(index + list.length - 1) % list.length];
   return null;
 }
-const TAB_LABELS: Record<AppTab, string> = { compare: "Compare", calibration: "Calibration (TV)", devices: "Devices info", advanced: "Advanced" };
+const TAB_LABELS: Record<AppTab, string> = { compare: "Compare", calibration: "Calibration (TV)", advanced: "Advanced" };
 const VIEW_LABELS: Record<AdvancedView, string> = { analyze: "Analyze", suite: "Suite (all devices)" };
-
-/** Devices info loads the live catalogue each time it is shown (after Calibration the rules version may change). */
-function DevicesTab({ visible }: { visible: boolean }) {
-  const [state, setState] = useState<{ loaded: boolean; devices: DevicesDocument | null }>({ loaded: false, devices: null });
-  useEffect(() => {
-    if (!visible) return;
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => {
-      getDevices(ctrl.signal)
-        .then(devices => { if (!ctrl.signal.aborted) setState({ loaded: true, devices }); })
-        .catch(() => { if (!ctrl.signal.aborted) setState(s => ({ loaded: true, devices: s.devices })); });
-    }, 0);
-    return () => { clearTimeout(timer); ctrl.abort(); };
-  }, [visible]);
-  if (!state.loaded) return <p role="status" className="app-tab-loading">Loading the device list…</p>;
-  return <DevicesInfo devices={state.devices} />;
-}
 
 class ResultErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -357,7 +339,7 @@ class ResultErrorBoundary extends React.Component<
 
   render() {
     if (this.state.hasError) {
-      return <div className="error-box">A result card failed to render — other results are unaffected.</div>;
+      return <div className="error-box">A result card failed to render, other results are unaffected.</div>;
     }
     return this.props.children;
   }
@@ -632,7 +614,7 @@ function BitrateChart({ items }: { items: VideoData[] }) {
 function TVPanel({ items }: { items: VideoData[] }) {
   const dvProfiles = [
     { profile: "8.1",  support: "Yes",     label: "Best native target" },
-    { profile: "8.4",  support: "Yes",     label: "HLG-base — excellent" },
+    { profile: "8.4",  support: "Yes",     label: "HLG-base, excellent" },
     { profile: "5",    support: "Yes",     label: "Single-layer streaming" },
     { profile: "8.2",  support: "Yes",     label: "SDR-compat base" },
     { profile: "8.x",  support: "Yes",     label: "Generic Profile 8" },
@@ -697,7 +679,7 @@ function TVPanel({ items }: { items: VideoData[] }) {
                   className="tv-sc-score"
                   style={{ color: FILE_COLORS[fi % FILE_COLORS.length] }}
                 >
-                  {item.tv_score ?? "–"}{" "}
+                  {item.tv_score ?? "-"}{" "}
                   <span className="tv-sc-label">{item.tv_label ?? ""}</span>
                 </p>
                 <p className="tv-sc-note">{item.tv_dv_note ?? ""}</p>
@@ -847,7 +829,7 @@ export default function App() {
   // Each screen mounts on first use and then stays mounted while hidden (running work and answers survive navigation).
   const [opened, setOpened] = useState<Record<AppTab, boolean>>(() => {
     const first = readStoredTabs().tab;
-    return { compare: first === "compare", calibration: first === "calibration", devices: first === "devices", advanced: true };
+    return { compare: first === "compare", calibration: first === "calibration", advanced: true };
   });
   const [suiteOpened, setSuiteOpened] = useState<boolean>(() => {
     const first = readStoredTabs();
@@ -858,6 +840,15 @@ export default function App() {
     setOpened(o => (o[tab] ? o : { ...o, [tab]: true }));
     if (tab === "advanced" && advancedView === "suite") setSuiteOpened(true);
     storeTabs(tab, advancedView);
+  };
+  // Welcome page: shown once each time the app is opened (per browser session), then the screens.
+  const [showWelcome, setShowWelcome] = useState<boolean>(() => {
+    try { return sessionStorage.getItem("welcome_seen") !== "1"; } catch { return false; }
+  });
+  const leaveWelcome = (tab: AppTab) => {
+    try { sessionStorage.setItem("welcome_seen", "1"); } catch { /* not persisted */ }
+    setShowWelcome(false);
+    selectTab(tab);
   };
   const selectView = (view: AdvancedView) => {
     setAdvancedView(view);
@@ -876,6 +867,7 @@ export default function App() {
 
   // ── Multi-magnet comparison ─────────────────────────────────────────────
   const [magnetList,     setMagnetList]     = useState("");
+  const [magnetOverflow, setMagnetOverflow] = useState(0);
   const [compareJobId,   setCompareJobId]   = useState<string | null>(null);
   const [compareData,    setCompareData]    = useState<ComparisonPayload | null>(null);
   const [episodeCompare, setEpisodeCompare] = useState<EpisodeComparison | null>(null);
@@ -1082,7 +1074,7 @@ export default function App() {
         message = text.includes("path input")
           ? "📁 " + text
           : text.includes("507")
-          ? "🖴 Server disk full — free up space in the uploads/ folder and retry."
+          ? "🖴 Server disk full, free up space in the uploads/ folder and retry."
           : text;
       }
       setError(message);
@@ -1108,7 +1100,7 @@ export default function App() {
       return;
     }
     if (!trimmed.toLowerCase().startsWith("magnet:?")) {
-      setError("That doesn't look like a magnet URI — it should start with 'magnet:?'.");
+      setError("That doesn't look like a magnet URI, it should start with 'magnet:?'.");
       return;
     }
 
@@ -1312,45 +1304,25 @@ export default function App() {
   type InputMode = "files" | "path" | "magnet" | "magnet-list" | null;
   const trimmedMagnetList = magnetList.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
 
-  // ── Multi-magnet chip helpers ──────────────────────────────────────────────
-  // The textarea was replaced with a chip list so the input doesn't get
-  // visually overwhelming after pasting 4-8 long URIs. We still store the
-  // URIs as a newline-joined string in `magnetList` (so the existing
-  // analyze/compare path keeps working unchanged), but the UI renders them
-  // as "Magnet 1", "Magnet 2"… pills with × buttons.
+  // ── Multi-magnet list ──────────────────────────────────────────────────────
+  // The URIs stay a newline-joined string in `magnetList` (the analyze/compare
+  // path is unchanged); the shared PillInput renders them as "Magnet N" pills.
   const extractMagnets = (text: string): string[] =>
     text.split(/[\s,;]+/)             // splits on whitespace, commas, semicolons
         .map((s) => s.trim())
         .filter((s) => s.toLowerCase().startsWith("magnet:?"));
 
-  const addMagnetsFromText = (text: string) => {
-    const incoming = extractMagnets(text);
-    if (!incoming.length) return false;
-    // Dedupe by exact URI match against what's already in the list.
-    const existing = new Set(trimmedMagnetList);
-    const merged   = [...trimmedMagnetList];
-    for (const m of incoming) {
-      if (!existing.has(m)) {
-        existing.add(m);
-        merged.push(m);
-      }
+  const changeMagnets = (next: string[]) => {
+    setMagnetOverflow(0);
+    if (next.length > trimmedMagnetList.length) {
+      setExclusiveMagnetList(next.join("\n"));
+      setError("");
+    } else {
+      setMagnetList(next.join("\n"));   // direct setter: removing a pill
+                                         // shouldn't wipe other input modes
     }
-    if (merged.length === trimmedMagnetList.length) return false;  // all dupes
-    setExclusiveMagnetList(merged.join("\n"));
-    setError("");
-    return true;
   };
 
-  const removeMagnetAt = (i: number) => {
-    const next = trimmedMagnetList.filter((_, idx) => idx !== i);
-    setMagnetList(next.join("\n"));   // direct setter — clearing one chip
-                                       // shouldn't wipe other input modes
-  };
-
-  const clearAllMagnets = () => setMagnetList("");
-
-  // Local state for the chip-list input itself (the paste receiver).
-  const [magnetInputValue, setMagnetInputValue] = useState("");
   const activeMode: InputMode =
     selectedFiles.length > 0 ? "files" :
     path.trim()              ? "path" :
@@ -1394,6 +1366,17 @@ export default function App() {
   const bestPath = data[0]?.path;
   const showDashboard = data.length > 0;
 
+  if (showWelcome) return (
+    <div className={`app-shell welcome-shell ${isLightMode ? "theme-light" : "theme-dark"}`}>
+      <nav className="top-nav">
+        <div className="nav-links" />
+        <Switch isLightMode={isLightMode} setIsLightMode={setIsLightMode} />
+      </nav>
+      <AppConnection />
+      <Welcome onStart={() => leaveWelcome("compare")} onOpen={(tab) => leaveWelcome(tab)} />
+    </div>
+  );
+
   return (
     <div className={`app-shell ${isLightMode ? "theme-light" : "theme-dark"}`}>
       {/* ── Nav ─────────────────────────────────────────────────────────── */}
@@ -1409,8 +1392,7 @@ export default function App() {
         <Switch isLightMode={isLightMode} setIsLightMode={setIsLightMode} />
       </nav>
 
-      <AppConnection />
-
+      <div className="app-tabrow">
       <div className="app-tabs" role="tablist" aria-label="Screens" onKeyDown={event => {
         const next = rovingKey(event.key, TABS, activeTab);
         if (next === null) return;
@@ -1423,14 +1405,15 @@ export default function App() {
                                  className={`app-tab ${activeTab === tab ? "app-tab-active" : ""}`}
                                  onClick={() => selectTab(tab)}>{TAB_LABELS[tab]}</button>)}
       </div>
+      <AppConnection />
+      </div>
 
       {opened.compare && <div id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" hidden={activeTab !== "compare"}><SuiteBoundary label="The Compare screen"><CompareScreen /></SuiteBoundary></div>}
       {opened.calibration && <div id="panel-calibration" role="tabpanel" aria-labelledby="tab-calibration" hidden={activeTab !== "calibration"}><SuiteBoundary label="The Calibration screen"><CalibrationScreen /></SuiteBoundary></div>}
-      {opened.devices && <div id="panel-devices" role="tabpanel" aria-labelledby="tab-devices" hidden={activeTab !== "devices"}><SuiteBoundary label="The Devices info screen"><DevicesTab visible={activeTab === "devices"} /></SuiteBoundary></div>}
 
       <div id="panel-advanced" role="tabpanel" aria-labelledby="tab-advanced" hidden={activeTab !== "advanced"}>
-      <p className="app-advanced-note">Advanced keeps the older tools: Analyze (single files, folders and magnet links with
-        the legacy Bravia view) and Suite (all devices, with the limited fast shortlist). Compare is the main screen.</p>
+      <p className="app-advanced-note">Advanced keeps the older tools: Analyze (single files, folders and magnet links, with
+        the older TV score) and Suite (all devices, with a quick short list). Compare is the main screen.</p>
       <div className="app-tabs app-subtabs" role="tablist" aria-label="Advanced tools" onKeyDown={event => {
         const next = rovingKey(event.key, VIEWS, advancedView);
         if (next === null) return;
@@ -1593,101 +1576,22 @@ export default function App() {
 
             {/* ── Multi-magnet comparison row ───────────────────────────── */}
             <div className="path-row">
-              <label className="input-label" htmlFor="magnet-chip-input">
-                Or compare multiple magnets (2–8)
-                {trimmedMagnetList.length > 0 && (
-                  <span style={{
-                    marginLeft: 8, fontWeight: 400, fontSize: 12,
-                    color: "var(--accent-bright)",
-                  }}>
-                    {trimmedMagnetList.length} added
-                  </span>
-                )}
-              </label>
-              <div className="magnet-chip-container">
-                {/* Chip list — each pasted magnet collapses to "Magnet N" with
-                    the full URI available on hover and a × to remove it. */}
-                {trimmedMagnetList.length > 0 && (
-                  <div className="magnet-chip-list">
-                    {trimmedMagnetList.map((uri, i) => (
-                      <span
-                        key={`${i}-${uri.slice(-20)}`}
-                        className="magnet-chip"
-                        title={uri}
-                      >
-                        <MagnetLink uri={uri} size={11} title="Open this magnet" />
-                        <span className="magnet-chip-label">Magnet {i + 1}</span>
-                        <button
-                          type="button"
-                          className="magnet-chip-remove"
-                          aria-label={`Remove magnet ${i + 1}`}
-                          onClick={() => removeMagnetAt(i)}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                    {trimmedMagnetList.length > 1 && (
-                      <button
-                        type="button"
-                        className="magnet-chip-clear"
-                        onClick={clearAllMagnets}
-                      >
-                        Clear all
-                      </button>
-                    )}
-                  </div>
-                )}
-                {/* Paste receiver. The user can paste a single magnet, several
-                    newline-separated magnets, or even a wall of mixed text —
-                    only `magnet:?` URIs are extracted. */}
-                <input
-                  id="magnet-chip-input"
-                  className="magnet-chip-input"
-                  type="text"
-                  spellCheck={false}
-                  autoComplete="off"
-                  placeholder={
-                    trimmedMagnetList.length === 0
-                      ? "Paste magnet link(s) — one or many at once"
-                      : trimmedMagnetList.length >= 8
-                        ? "Maximum 8 magnets — remove one to add another"
-                        : "Paste another magnet…"
-                  }
-                  value={magnetInputValue}
-                  disabled={trimmedMagnetList.length >= 8}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    // If the typed/pasted value contains a magnet URI, absorb
-                    // it into the chip list and clear the input.
-                    if (extractMagnets(v).length > 0) {
-                      addMagnetsFromText(v);
-                      setMagnetInputValue("");
-                    } else {
-                      setMagnetInputValue(v);
-                    }
-                  }}
-                  onPaste={(e) => {
-                    // onChange handles it cleanly for most browsers, but on
-                    // some Edge versions the paste fires before onChange sees
-                    // the new value. Reading clipboardData here is a safety net.
-                    const text = e.clipboardData?.getData("text") ?? "";
-                    if (extractMagnets(text).length > 0) {
-                      e.preventDefault();
-                      addMagnetsFromText(text);
-                      setMagnetInputValue("");
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && magnetInputValue.trim()) {
-                      e.preventDefault();
-                      if (addMagnetsFromText(magnetInputValue)) {
-                        setMagnetInputValue("");
-                      }
-                    }
-                  }}
-                />
-              </div>
+              <PillInput
+                id="magnet-chip-input"
+                label="Or compare multiple magnets (2 to 8)"
+                items={trimmedMagnetList}
+                onChange={changeMagnets}
+                max={8}
+                extract={extractMagnets}
+                itemLabel={(_, i) => `Magnet ${i + 1}`}
+                renderIcon={(uri) => <MagnetLink uri={uri} size={11} title="Open this magnet" />}
+                emptyPlaceholder="Paste magnet link(s), one or many at once"
+                placeholder="Paste another magnet..."
+                fullPlaceholder="Maximum 8 magnets: remove one to add another"
+                backspaceRemoves={false}
+                onOverflow={setMagnetOverflow}
+              />
+              {magnetOverflow > 0 && <Notice>Only 8 links can be compared. {magnetOverflow} extra {magnetOverflow === 1 ? "was" : "were"} left out.</Notice>}
               {compareJobId && comparePerMag.length > 0 && (
                 <div className="compare-status-list">
                   {comparePerMag.map((rec, i) => {
@@ -1700,9 +1604,9 @@ export default function App() {
                         <MagnetLink uri={rec.magnet} size={12} />
                         <span>
                           [#{i + 1}] {rec.torrent?.name || rec.magnet.slice(0, 60) + "…"}
-                          {" — "}
+                          {": "}
                           <span className={statusClass}>{rec.status}</span>
-                          {rec.error && ` — ${rec.error}`}
+                          {rec.error && `: ${rec.error}`}
                         </span>
                       </div>
                     );
@@ -1734,7 +1638,7 @@ export default function App() {
                   <span className="fast-hint">(skip RPU deep scan)</span>
                 </label>
 
-                <label className="fast-toggle" title="Fetches interior torrent pieces so hdr10plus_tool can scan the whole runtime, not just the opening scene. Only needed for HDR10+-capable TVs — the Bravia 8 II ignores HDR10+.">
+                <label className="fast-toggle" title="Fetches interior torrent pieces so hdr10plus_tool can scan the whole runtime, not just the opening scene. Only needed for HDR10+-capable TVs, the Bravia 8 II ignores HDR10+.">
                   <input
                     type="checkbox"
                     checked={hdr10plusMode}
@@ -1878,7 +1782,7 @@ export default function App() {
                 {compareDropped.map((d) => (
                   <li key={d.index} style={{ marginBottom: 2, wordBreak: "break-all" }}>
                     <MagnetLink uri={d.magnet} size={12} />
-                    {d.name || d.magnet.slice(0, 80)} — <em>{d.reason}</em>
+                    {d.name || d.magnet.slice(0, 80)}: <em>{d.reason}</em>
                   </li>
                 ))}
               </ul>
@@ -2137,7 +2041,7 @@ export default function App() {
                           style={{ color }}
                           title="TV Score: calibrated for Sony Bravia 8 Mark II USB playback. 80+ = Excellent, 65+ = Very Good, 50+ = Good."
                         >
-                          TV {item.tv_score ?? "–"}
+                          TV {item.tv_score ?? "-"}
                         </span>
                         <span
                           className="lb-score-q"
@@ -2236,7 +2140,7 @@ export default function App() {
                     style={{ color }}
                     title="TV Score: calibrated for Sony Bravia 8 Mark II USB playback. 80+ = Excellent, 65+ = Very Good, 50+ = Good."
                   >
-                    {item.tv_score ?? "–"}
+                    {item.tv_score ?? "-"}
                   </span>
                   <span className="meta-line">Conf. {item.confidence_score ?? 0}/100</span>
                 </div>

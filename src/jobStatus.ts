@@ -18,4 +18,4 @@ export function pollOutcome(httpStatus: number, body: unknown): PollOutcome {
 
 export const CANCELLED_TEXT = "Cancelled";
 export const JOB_GONE_TEXT =
-  "This job is no longer known to the Dashboard (it was cleaned up or the backend restarted). Start it again.";
+  "The app no longer has this job. It may have restarted. Start it again.";

@@ -286,10 +286,10 @@ export const BRAVIA_8_II_SPEC: TVSpec = {
   hdr_formats: ["Dolby Vision", "HDR10", "HLG"],
   max_resolution: "3840 × 2160 (4K)",
   usb_notes: [
-    "Use exFAT for files larger than 4 GB — FAT32 will silently refuse them.",
+    "Use exFAT for files larger than 4 GB: FAT32 will silently refuse them.",
     "Profile 7 DV plays via USB; the TV uses BL+RPU and ignores the EL.",
     "TrueHD Atmos passthrough requires ARC/eARC on your receiver.",
     "H.265 10-bit is natively supported via USB on this TV.",
-    "NTFS mounts read-only — fine for playback, but format exFAT for ease.",
+    "NTFS mounts read-only: fine for playback, but format exFAT for ease.",
   ],
 };

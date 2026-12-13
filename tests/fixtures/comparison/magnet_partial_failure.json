@@ -101,13 +101,13 @@
    {
     "candidate_id": "c1",
     "kind": "unreadable",
-    "message": "Could not read partial facts",
+    "message": "The app could not read this link's details.",
     "stage": "facts"
    },
    {
     "candidate_id": "c1",
     "kind": "probe",
-    "message": "Could not read partial facts",
+    "message": "The app could not read this link's details.",
     "stage": "quick"
    }
   ],
@@ -164,7 +164,7 @@
    "build_id": null,
    "engine_tag": "562ab353",
    "facts_version": 2,
-   "records_digest": "99d385224ef6b99dc98f5d3e3e8b4aa71ab1a87b1284cf5eef4d6c47d048ae8d",
+   "records_digest": "97417d5fb60a7af34fb76694c33415c271e813ec746f4e33ae50247da578015a",
    "rules_versions": {},
    "settings_digest": null,
    "tool_version": "0.7.0"
@@ -228,7 +228,7 @@
      "kind": "magnet",
      "mtime_ns": null,
      "path": null,
-     "reason": "Could not read partial facts",
+     "reason": "The app could not read this link's details.",
      "record_id": null,
      "size": 81920,
      "status": "failed",
@@ -249,7 +249,7 @@
    "estimate": null,
    "job_id": "00000000000000000000000000000005",
    "plan_revision": "rev-900970c9f4fd84e7",
-   "records_digest": "99d385224ef6b99dc98f5d3e3e8b4aa71ab1a87b1284cf5eef4d6c47d048ae8d",
+   "records_digest": "97417d5fb60a7af34fb76694c33415c271e813ec746f4e33ae50247da578015a",
    "request": {
     "audio_output": null,
     "depth": "quick",
@@ -316,7 +316,7 @@
     "kind": "magnet",
     "mtime_ns": null,
     "path": null,
-    "reason": "Could not read partial facts",
+    "reason": "The app could not read this link's details.",
     "record_id": null,
     "size": 81920,
     "status": "failed",
@@ -337,7 +337,7 @@
   "estimate": null,
   "job_id": "00000000000000000000000000000005",
   "plan_revision": "rev-900970c9f4fd84e7",
-  "records_digest": "99d385224ef6b99dc98f5d3e3e8b4aa71ab1a87b1284cf5eef4d6c47d048ae8d",
+  "records_digest": "97417d5fb60a7af34fb76694c33415c271e813ec746f4e33ae50247da578015a",
   "request": {
    "audio_output": null,
    "depth": "quick",

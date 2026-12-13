@@ -451,15 +451,33 @@ class _FakeLt:
     def session(self, settings):
         return _FakeLt._Session(settings)
 
+    class torrent_flags:
+        upload_mode = 1
+
     def parse_magnet_uri(self, uri):
-        raise RuntimeError("bad uri")
+        if "zz" in uri:
+            raise RuntimeError("bad uri")
+        return types.SimpleNamespace(flags=0, save_path=None)
 
 
-def test_fetch_uses_session_settings_plus_alert_mask(monkeypatch):
+def test_invalid_link_is_rejected_before_session_or_dht(monkeypatch):
     monkeypatch.setattr(magnet, "_load_libtorrent", lambda: _FakeLt())
     monkeypatch.setattr(magnet.time, "sleep", lambda _s: None)
     with pytest.raises(ValueError, match="Invalid magnet URI"):
         magnet.fetch_magnet_metadata("magnet:?xt=urn:btih:zz", listen_port=6907)
+    assert _FakeLt.session_args == []
+
+
+def test_fetch_uses_session_settings_plus_alert_mask(monkeypatch):
+    class Stop(Exception):
+        pass
+    def add_torrent(self, params):
+        raise Stop()
+    monkeypatch.setattr(_FakeLt._Session, "add_torrent", add_torrent, raising=False)
+    monkeypatch.setattr(magnet, "_load_libtorrent", lambda: _FakeLt())
+    monkeypatch.setattr(magnet.time, "sleep", lambda _s: None)
+    with pytest.raises(Stop):
+        magnet.fetch_magnet_metadata("magnet:?xt=urn:btih:" + "a" * 40, listen_port=6907)
     assert len(_FakeLt.session_args) == 1
     passed = _FakeLt.session_args[0]
     assert passed.pop("alert_mask") == _FakeLt.alert.category_t.all_categories

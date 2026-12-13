@@ -43,22 +43,22 @@ function setup(extra: FetchHandler = unexpectedFetch) {
 const legacyAnalyze = () => localStorage.setItem("active_tab", "analyze");
 const tab = (name: string) => screen.getByRole("tab", { name });
 const openSuite = () => { fireEvent.click(tab("Advanced")); fireEvent.click(tab("Suite (all devices)")); };
-beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); });
+beforeEach(() => { vi.useFakeTimers(); vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); sessionStorage.setItem("welcome_seen", "1"); });
 describe("Suite tab integration", () => {
   it("makes Compare home and preserves legacy tools under Advanced with keyboard tabs", async () => {
     setup(); render(<App />);
     expect(screen.getByLabelText("App connection")).toBeVisible();
     const screens = screen.getByRole("tablist", { name: "Screens" });
     const main = within(screens).getAllByRole("tab");
-    expect(main.map(t => t.textContent)).toEqual(["Compare", "Calibration (TV)", "Devices info", "Advanced"]);
-    const [compare, calibration, devices, advanced] = main;
+    expect(main.map(t => t.textContent)).toEqual(["Compare", "Calibration (TV)", "Advanced"]);
+    const [compare, calibration, advanced] = main;
     expect(compare).toHaveAttribute("aria-selected", "true");
     expect(document.getElementById("panel-compare")).not.toHaveAttribute("hidden");
     await tick();
-    expect(within(document.getElementById("panel-compare")!).getByRole("button", { name: "Check files and estimate" })).toBeInTheDocument();
+    expect(within(document.getElementById("panel-compare")!).getByRole("button", { name: "Check files" })).toBeInTheDocument();
     compare.focus();
-    const steps = [["ArrowRight", calibration], ["ArrowRight", devices], ["ArrowRight", advanced], ["ArrowRight", compare],
-      ["ArrowLeft", advanced], ["Home", compare], ["End", advanced], ["ArrowLeft", devices], ["End", advanced]] as const;
+    const steps = [["ArrowRight", calibration], ["ArrowRight", advanced], ["ArrowRight", compare],
+      ["ArrowLeft", advanced], ["Home", compare], ["End", advanced], ["ArrowLeft", calibration], ["End", advanced]] as const;
     for (const [key, target] of steps) {
       fireEvent.keyDown(document.activeElement!, { key });
       expect(target).toHaveFocus();
@@ -94,17 +94,14 @@ describe("Suite tab integration", () => {
     expect(tab(view)).toHaveAttribute("aria-selected", "true");
     expect(document.getElementById("panel-compare")).toBeNull();
   });
-  it("shows Devices info read-only from the real catalogue on first open", async () => {
-    const fetch = setup(); legacyAnalyze(); render(<App />);
+  it("has no Devices info tab; the device facts sit under Compare", async () => {
+    setup(); render(<App />); await tick();
+    expect(screen.queryByRole("tab", { name: "Devices info" })).toBeNull();
     expect(document.getElementById("panel-devices")).toBeNull();
-    fireEvent.click(tab("Devices info")); await tick();
-    const panel = document.getElementById("panel-devices")!;
+    const panel = document.getElementById("panel-compare")!;
+    expect(within(panel).getByText("About my devices")).toBeInTheDocument();
     expect(within(panel).getAllByRole("article").map(a => a.getAttribute("data-device")))
       .toEqual(["sony_bravia_8_ii", "vivobook_pro_16x", "galaxy_tab_s9_ultra"]);
-    expect(within(panel).queryAllByRole("button")).toHaveLength(0);
-    fireEvent.click(tab("Advanced")); fireEvent.click(tab("Devices info")); await tick();
-    expect(document.getElementById("panel-devices")).toBe(panel);
-    expect(callsTo(fetch, "/suite/devices")).toHaveLength(2);           // re-read on each visit; the panel stays mounted
   });
   it("mounts the Calibration screen on first open, keeps it mounted while hidden, and gates it on the calibration capability", async () => {
     const fetch = setup(); legacyAnalyze(); render(<App />);
@@ -112,14 +109,14 @@ describe("Suite tab integration", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Calibration (TV)" })); await tick();
     const panel = document.getElementById("panel-calibration")!;
     expect(panel).toHaveAttribute("role", "tabpanel"); expect(panel).toHaveAttribute("aria-labelledby", "tab-calibration");
-    expect(within(panel).getByText("Please update VideoSuite to 0.5.0 to use calibration.")).toBeVisible();
+    expect(within(panel).getByText("Please update the comparison engine to use calibration.")).toBeVisible();
     expect(fetch.mock.calls.some(c => String(c[0]).includes("/suite/calibration/"))).toBe(false);
     expect(document.getElementById("panel-suite")).toBeNull();
     openSuite(); await tick();
     expect(panel).toHaveAttribute("hidden"); expect(document.getElementById("panel-calibration")).toBe(panel);
     const suitePanel = document.getElementById("panel-suite")!;
-    expect(within(suitePanel).getByText("VideoSuite 0.4.0 is ready.")).toBeVisible();
-    expect(within(suitePanel).queryByText(/update VideoSuite to 0.5.0/)).toBeNull();
+    expect(within(suitePanel).getByText("The comparison engine is ready.")).toBeVisible();
+    expect(within(suitePanel).queryByText(/update the comparison engine/)).toBeNull();
     expect(within(suitePanel).getByText("Score files")).toBeInTheDocument();
   });
   it("opens the Calibration screen for a capable suite and restores it from the stored tab", async () => {
@@ -139,7 +136,7 @@ describe("Suite tab integration", () => {
     const panel = document.getElementById("panel-calibration")!;
     expect(panel).not.toHaveAttribute("hidden");
     expect(within(panel).getByRole("region", { name: "Prepare calibration kit" })).toBeVisible();
-    expect(within(panel).queryByText(/update VideoSuite to 0.5.0/)).toBeNull();
+    expect(within(panel).queryByText(/update the comparison engine/)).toBeNull();
   });
   it("keeps Analyze and Suite usable when the Calibration screen throws", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -149,7 +146,7 @@ describe("Suite tab integration", () => {
     expect(screen.getByText("The Calibration screen hit an unexpected error. Use Advanced > Analyze, or reload the page.")).toBeVisible();
     expect(document.body.textContent).not.toContain("private calibration error");
     openSuite(); await tick();
-    expect(screen.getByText("VideoSuite 0.4.0 is ready.")).toBeVisible();
+    expect(screen.getByText("The comparison engine is ready.")).toBeVisible();
     fireEvent.click(screen.getByRole("tab", { name: "Analyze" }));
     fireEvent.change(document.getElementById("video-path")!, { target: { value: "D:\\still-usable.mkv" } });
     expect(document.getElementById("video-path")).toHaveValue("D:\\still-usable.mkv");
@@ -170,14 +167,14 @@ describe("Suite tab integration", () => {
     expect(document.getElementById("panel-suite")).toBeNull(); await tick(1000); expect(fetch).not.toHaveBeenCalled();
     fireEvent.change(document.getElementById("video-path")!, { target: { value: "D:\\Media\\x.mkv" } });
     fireEvent.click(screen.getByRole("tab", { name: "Suite (all devices)" })); await tick();
-    expect(screen.getByText("VideoSuite 0.4.0 is ready.")).toBeVisible(); expect(document.getElementById("panel-analyze")).toHaveAttribute("hidden");
+    expect(screen.getByText("The comparison engine is ready.")).toBeVisible(); expect(document.getElementById("panel-analyze")).toHaveAttribute("hidden");
     fireEvent.click(screen.getByRole("tab", { name: "Analyze" })); expect(document.getElementById("video-path")).toHaveValue("D:\\Media\\x.mkv");
     expect(document.getElementById("panel-suite")).toHaveAttribute("hidden");
     expect(localStorage.getItem("active_tab")).toBe("advanced"); expect(localStorage.getItem("advanced_view")).toBe("analyze");
   });
-  it.each(["compare", "xyz", "devices", "calibration"])("reads stored tab %s", async value => {
+  it.each(["compare", "xyz", "devices", "calibration"])("reads stored tab %s (a stored devices tab opens Compare)", async value => {
     localStorage.setItem("active_tab", value); setup(); render(<App />); await tick();
-    const names: Record<string, string> = { compare: "Compare", xyz: "Compare", devices: "Devices info", calibration: "Calibration (TV)" };
+    const names: Record<string, string> = { compare: "Compare", xyz: "Compare", devices: "Compare", calibration: "Calibration (TV)" };
     expect(screen.getByRole("tab", { name: names[value] })).toHaveAttribute("aria-selected", "true");
   });
   it.each(["ok", "error", "absent"])("keeps legacy results with magnet suite %s", status => {
@@ -185,8 +182,8 @@ describe("Suite tab integration", () => {
     legacyAnalyze(); localStorage.setItem("last_results", JSON.stringify([{ ...legacyVideo("Movie.2160p.mkv"), ...(status === "absent" ? {} : { suite }) }]));
     const { container } = render(<App />); expect(screen.getByText("Analysis Result")).toBeVisible(); expect(screen.getAllByText(/TV Score/i).length).toBeGreaterThan(0);
     if (status === "ok") expect(screen.getByText(PARTIAL_TEXT)).toBeVisible();
-    if (status === "error") expect(screen.getByText("VideoSuite could not score this file: VideoSuite scoring failed")).toBeVisible();
-    if (status === "absent") expect(screen.queryByText("VideoSuite")).toBeNull();
+    if (status === "error") expect(screen.getByText("The app could not score this file: VideoSuite scoring failed")).toBeVisible();
+    if (status === "absent") expect(screen.queryByText("Comparison engine")).toBeNull();
     expect(screen.getAllByText("legacy (Bravia only)").length).toBeGreaterThanOrEqual(3);
     expect(container.querySelectorAll("details.legacy-panel")).toHaveLength(2);
     for (const el of container.querySelectorAll("details.legacy-panel")) expect(el).not.toHaveAttribute("open");
@@ -246,9 +243,48 @@ describe("Suite tab integration", () => {
       return unexpectedFetch(url);
     });
     legacyAnalyze(); const { container } = render(<App />); fireEvent.change(document.getElementById("magnet-chip-input")!, { target: { value: "magnet:?xt=urn:btih:a magnet:?xt=urn:btih:b" } }); fireEvent.click(screen.getByRole("button", { name: "Compare 2 Magnets" })); await tick();
-    expect(screen.queryByText("VideoSuite could not score this file: Episode two only")).toBeNull(); fireEvent.click(screen.getByText("S01E02"));
-    expect(screen.getByText("VideoSuite could not score this file: Episode two only")).toBeVisible(); expect(screen.getByText(unverifiedNotice("inferred")!)).toBeVisible();
+    expect(screen.queryByText("The app could not score this file: Episode two only")).toBeNull(); fireEvent.click(screen.getByText("S01E02"));
+    expect(screen.getByText("The app could not score this file: Episode two only")).toBeVisible(); expect(screen.getByText(unverifiedNotice("inferred")!)).toBeVisible();
     expect(within(container.querySelector("#series-compare") as HTMLElement).getByText("Episode metadata")).toBeVisible();
     expect(container.querySelectorAll(".episode-suite")).toHaveLength(2);
+  });
+});
+
+describe("Advanced magnet list keeps its old behaviour", () => {
+  it("does not remove a magnet on Backspace and says how many pasted links did not fit", () => {
+    setup(); legacyAnalyze(); render(<App />);
+    const box = document.getElementById("magnet-chip-input") as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "magnet:?xt=urn:btih:a magnet:?xt=urn:btih:b" } });
+    expect(screen.getByText("2 added")).toBeInTheDocument();
+    fireEvent.keyDown(box, { key: "Backspace" });
+    expect(screen.getByText("2 added")).toBeInTheDocument();
+    const many = Array.from({ length: 9 }, (_, i) => `magnet:?xt=urn:btih:x${i}`).join(" ");
+    fireEvent.change(box, { target: { value: many } });
+    expect(screen.getByText("Only 8 links can be compared. 3 extra were left out.")).toBeInTheDocument();
+  });
+});
+
+describe("Welcome page", () => {
+  it("opens first once per session and leads into Compare or another tab", async () => {
+    sessionStorage.removeItem("welcome_seen");
+    setup(); const first = render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "Which version should I keep?" })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "Screens" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("App connection")).toBeInTheDocument();        // Quit and warnings are reachable here too
+    fireEvent.click(screen.getByRole("button", { name: "Start comparing" }));
+    await tick(1000);
+    expect(tab("Compare")).toHaveAttribute("aria-selected", "true");
+    expect(sessionStorage.getItem("welcome_seen")).toBe("1");
+    first.unmount();
+    render(<App />); await tick();
+    expect(screen.getByRole("tablist", { name: "Screens" })).toBeInTheDocument();
+  });
+
+  it("Calibrate my TV opens the Calibration tab", async () => {
+    sessionStorage.removeItem("welcome_seen");
+    setup(); render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Calibrate my TV" }));
+    await tick(1000);
+    expect(tab("Calibration (TV)")).toHaveAttribute("aria-selected", "true");
   });
 });

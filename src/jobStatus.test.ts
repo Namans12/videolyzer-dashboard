@@ -5,7 +5,7 @@ describe("job terminal statuses", () => {
   it("defines exactly the backend terminal statuses", () => {
     expect(TERMINAL_STATUSES).toEqual(["done", "error", "cancelled"]);
     expect(CANCELLED_TEXT).toBe("Cancelled");
-    expect(JOB_GONE_TEXT).toBe("This job is no longer known to the Dashboard (it was cleaned up or the backend restarted). Start it again.");
+    expect(JOB_GONE_TEXT).toBe("The app no longer has this job. It may have restarted. Start it again.");
   });
   it.each(["done", "error", "cancelled"])("recognizes %s", (status) => {
     expect(isTerminalStatus(status)).toBe(true);
