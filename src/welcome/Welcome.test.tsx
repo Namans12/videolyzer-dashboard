@@ -6,18 +6,49 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("Welcome", () => {
-  it("shows the exact title, line and three cards", () => {
-    render(<Welcome onStart={() => {}} onOpen={() => {}} />);
+  it("introduces the comparison with one heading and one primary action", () => {
+    const { container } = render(<Welcome onStart={() => {}} onOpen={() => {}} />);
     expect(screen.getByRole("heading", { level: 1, name: "Which version should I keep?" })).toBeTruthy();
-    expect(screen.getByText("Compare versions of one movie and keep the best one for your TV, laptop or tablet.")).toBeTruthy();
-    for (const t of ["Files or magnet links", "Made for your devices", "A clear answer"]) {
-      expect(screen.getByText(t)).toBeTruthy();
-    }
-    expect(screen.getByText("Paste links or pick files. Up to 8 versions.")).toBeTruthy();
-    expect(screen.getByText("Sony Bravia 8 II first, then laptop and tablet.")).toBeTruthy();
-    expect(screen.getByText("Keep this one, and why, in one line.")).toBeTruthy();
+    expect(screen.getByText("Compare up to 8 files or magnet links to find the best version of a movie for your TV, laptop or tablet.")).toBeTruthy();
+    expect(container.querySelectorAll(".primary-button")).toHaveLength(1);
     expect(screen.getByRole("main").getAttribute("aria-labelledby")).toBe("welcome-title");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("puts the wordmark in the welcome nav and leaves the switch in place", () => {
+    render(
+      <div className="welcome-shell">
+        <nav className="top-nav"><div className="nav-links" /><span>Theme switch</span></nav>
+        <Welcome onStart={() => {}} onOpen={() => {}} />
+      </div>,
+    );
+    expect(screen.getByRole("navigation")).toHaveTextContent("Videolyzer - Video ComparizerTheme switch");
+  });
+
+  it("prints A through F in order and pauses without navigating", () => {
+    const onStart = vi.fn();
+    const { container } = render(<Welcome onStart={onStart} onOpen={() => {}} />);
+    const prints = container.querySelectorAll(".welcome-frame");
+    expect(Array.from(prints, frame => frame.textContent)).toEqual(["A", "B", "C", "D", "E", "F"]);
+    fireEvent.click(screen.getByRole("button", { name: "Pause filmstrip" }));
+    expect(container.querySelector(".welcome-art")).toHaveClass("welcome-paused");
+    fireEvent.click(screen.getByRole("button", { name: "Play filmstrip" }));
+    expect(container.querySelector(".welcome-art")).not.toHaveClass("welcome-paused");
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it("keeps both halves of the animated arrow out of the button name", () => {
+    render(<Welcome onStart={() => {}} onOpen={() => {}} />);
+    const start = screen.getByRole("button", { name: "Start comparing" });
+    expect(start.querySelectorAll(".welcome-pass[aria-hidden=true] .welcome-arrow")).toHaveLength(2);
+  });
+
+  it("opens Compare immediately when motion is reduced", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(prefers-reduced-motion: reduce)" }));
+    const onStart = vi.fn();
+    render(<Welcome onStart={onStart} onOpen={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start comparing" }));
+    expect(onStart).toHaveBeenCalledTimes(1);
   });
 
   it("calls onStart once, after the exit transition", () => {

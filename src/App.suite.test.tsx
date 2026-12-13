@@ -193,6 +193,15 @@ describe("Suite tab integration", () => {
     expect(appSource).not.toContain("file:///");
     expect(appSource).toContain('{item.path}');
   });
+  it("keeps the page theme mark in step with the switch after starting light", () => {
+    legacyAnalyze(); localStorage.setItem("theme", "light"); document.documentElement.setAttribute("data-theme", "light");
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Dark mode" }));
+    expect(document.documentElement).not.toHaveAttribute("data-theme");
+    fireEvent.click(screen.getByRole("button", { name: "Dark mode" }));
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    document.documentElement.removeAttribute("data-theme");
+  });
   it("tolerates throwing storage for tabs, theme and completed analysis", async () => {
     const fetch = setup(url => {
       if (url.startsWith(API + "/analyze-path/?")) return jsonResponse(200, { job_id: "a1" });

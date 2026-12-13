@@ -820,6 +820,9 @@ export default function App() {
   });
   useEffect(() => {
     try { localStorage.setItem("theme", isLightMode ? "light" : "dark"); } catch { /* not persisted */ }
+    // index.html marks the page light before React starts; keep that mark in step with the switch.
+    if (isLightMode) document.documentElement.setAttribute("data-theme", "light");
+    else document.documentElement.removeAttribute("data-theme");
   }, [isLightMode]);
   useEffect(() => {
     try { localStorage.setItem("last_results", JSON.stringify(data)); } catch { /* not persisted */ }
